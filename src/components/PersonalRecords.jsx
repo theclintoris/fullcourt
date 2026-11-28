@@ -1,151 +1,18 @@
-import { useEffect, useId, useMemo, useState } from 'react';
-import { ChevronRight, Search, UserRound } from 'lucide-react';
-import index from '../data/player-records-index.json';
-import {
-  findRecordPlayers,
-  formatPlayerRecord as formatValue,
-  indexPlayerNames,
-  playerRecordShard,
-} from '../lib/player-records.js';
-import { seasonLabelFor } from '../lib/season.js';
+import { useId, useState } from 'react';
+import { UserRound } from 'lucide-react';
+import { usePlayerArchive } from '../hooks/usePlayerArchive.js';
+import { formatPlayerRecord as formatValue, getPlayerHigh, recordDateLabel } from '../lib/player-records.js';
 import { SourceNote } from './LeagueChrome.jsx';
+import {
+  HIGH_VIEWS, PLAYER_ARCHIVE_DATE, PLAYER_METRICS, PLAYER_PLAYOFF_THROUGH, PlayerDirectory, RecordTabs, seasonSpan,
+} from './PlayerRecordControls.jsx';
 import { EmptyState, ErrorState, LoadingLabel } from './ui.jsx';
 
-const loadShards = import.meta.glob('../data/player-records/*.json', { import: 'default' });
-const PLAYERS = indexPlayerNames(index.players);
-const SUGGESTED = ['jamesle01', 'jordami01', 'curryst01', 'bryanko01', 'chambwi01', 'doncilu01']
-  .map((id) => PLAYERS.find((player) => player.id === id)).filter(Boolean);
-
-const VIEWS = [
-  { id: 'game', label: 'Game highs' },
-  { id: 'playoffGame', label: 'Playoff game highs' },
-  { id: 'season', label: 'Season highs' },
-  { id: 'playoffRun', label: 'Playoff run highs' },
-  { id: 'career', label: 'Career totals' },
-];
-
-const DATE_FORMAT = new Intl.DateTimeFormat('en-NZ', {
-  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-});
-
-const METRICS = index.metrics.map((metric, position) => ({ ...metric, position }));
-const CAREER_METRICS = METRICS.filter(({ scopes }) => !scopes);
-
-function dateLabel(date) {
-  return DATE_FORMAT.format(new Date(`${date}T00:00:00Z`));
-}
-
-function seasonSpan({ first, last }) {
-  return first === last ? seasonLabelFor(first) : `${seasonLabelFor(first)} to ${seasonLabelFor(last)}`;
-}
-
-function PlayerDirectory({ selected, onSelect }) {
-  const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState(true);
-  const { players, total } = useMemo(() => findRecordPlayers(PLAYERS, query), [query]);
-  const hasQuery = Boolean(query.trim());
-  const list = hasQuery ? players : SUGGESTED;
-  const select = (player) => {
-    onSelect(player);
-    setExpanded(false);
-  };
-
-  return (
-    <aside className="personal-directory" aria-label="Player directory">
-      <form onSubmit={(event) => {
-        event.preventDefault();
-        if (list[0]) select(list[0]);
-      }}>
-        <label className="stats-search personal-player-search">
-          <Search size={17} aria-hidden="true" />
-          <input
-            aria-label="Search NBA players"
-            type="search"
-            placeholder="Search NBA players"
-            value={query}
-            onFocus={() => setExpanded(true)}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setExpanded(true);
-            }}
-          />
-        </label>
-      </form>
-      <div className={`personal-match-panel${expanded ? '' : ' personal-match-panel--collapsed'}`}>
-        <p className="personal-match-label" role="status">
-          {hasQuery
-            ? (total > list.length ? `${list.length} of ${formatValue(total)} matches` : `${total} ${total === 1 ? 'match' : 'matches'}`)
-            : 'Suggested players'}
-        </p>
-        {list.length ? (
-          <ul className="personal-player-list">
-            {list.map((player) => (
-              <li key={player.id}>
-                <button
-                  type="button"
-                  aria-pressed={player.id === selected?.id}
-                  onClick={() => select(player)}
-                >
-                  <span><strong>{player.name}</strong><small>{seasonSpan(player)}</small></span>
-                  <ChevronRight size={15} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    </aside>
-  );
-}
-
-function RecordTabs({ view, onView, id }) {
-  const moveFocus = (event, position) => {
-    const last = VIEWS.length - 1;
-    const destination = {
-      ArrowLeft: position === 0 ? last : position - 1,
-      ArrowRight: position === last ? 0 : position + 1,
-      Home: 0,
-      End: last,
-    }[event.key];
-    if (destination === undefined) return;
-    event.preventDefault();
-    const next = VIEWS[destination].id;
-    onView(next);
-    document.getElementById(`${id}-${next}`)?.focus();
-  };
-
-  return (
-    <div className="personal-tabs" role="tablist" aria-label="Personal record views">
-      {VIEWS.map(({ id: key, label }, position) => (
-        <button
-          key={key}
-          id={`${id}-${key}`}
-          type="button"
-          role="tab"
-          aria-controls={`${id}-panel`}
-          aria-selected={key === view}
-          tabIndex={key === view ? 0 : -1}
-          onClick={() => onView(key)}
-          onKeyDown={(event) => moveFocus(event, position)}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function recordContext(context, sample, isGame) {
-  const [when, team, opponentOrGames] = context;
-  const detail = isGame
-    ? [dateLabel(when), [team, opponentOrGames].filter(Boolean).join(' vs. ')]
-    : [when, team, `${opponentOrGames} ${opponentOrGames === 1 ? 'game' : 'games'}`];
-  if (sample.length) detail.push(`${sample[0]}/${sample[1]} shooting`);
-  return detail.filter(Boolean).join(' · ');
-}
+const VIEWS = [...HIGH_VIEWS, { id: 'career', label: 'Career totals' }];
+const CAREER_METRICS = PLAYER_METRICS.filter(({ scopes }) => !scopes);
 
 function RecordHighs({ profile, view }) {
-  const [contexts, values] = profile[view];
+  const [contexts] = profile[view];
   const isGame = view === 'game' || view === 'playoffGame';
   const minimum = view === 'season' ? [100, 50] : [10, 5];
   if (!contexts.length) {
@@ -160,14 +27,13 @@ function RecordHighs({ profile, view }) {
             <tr><th scope="col">Stat</th><th scope="col">High</th><th scope="col">{isGame ? 'Game' : 'Season'}</th></tr>
           </thead>
           <tbody>
-            {METRICS.filter(({ scopes }) => !scopes || scopes.includes(view)).map(({ id, label, format, position }) => {
-              const record = values[position];
-              const context = record ? recordContext(contexts[record[1]], record.slice(2), isGame) : '—';
+            {PLAYER_METRICS.filter(({ scopes }) => !scopes || scopes.includes(view)).map(({ id, label, format, position }) => {
+              const { value, detail } = getPlayerHigh(profile, view, position);
               return (
                 <tr key={id} data-stat={id}>
                   <th scope="row">{label}</th>
-                  <td className="personal-value">{formatValue(record?.[0], format)}</td>
-                  <td className="personal-context">{context}</td>
+                  <td className="personal-value">{formatValue(value, format)}</td>
+                  <td className="personal-context">{detail || '—'}</td>
                 </tr>
               );
             })}
@@ -218,23 +84,9 @@ function CareerTotals({ career }) {
 }
 
 function PersonalProfile({ player }) {
-  const [profile, setProfile] = useState(null);
-  const [error, setError] = useState(false);
+  const { data: profile, error } = usePlayerArchive(player.id);
   const [view, setView] = useState('game');
   const tabId = useId();
-
-  useEffect(() => {
-    let active = true;
-    const load = loadShards[`../data/player-records/${playerRecordShard(player.id)}.json`];
-    load().then((shard) => {
-      if (!active) return;
-      if (shard[player.id]) setProfile(shard[player.id]);
-      else setError(true);
-    }).catch(() => {
-      if (active) setError(true);
-    });
-    return () => { active = false; };
-  }, [player.id]);
 
   return (
     <section className="personal-profile" aria-label={`${player.name} personal records`}>
@@ -246,7 +98,7 @@ function PersonalProfile({ player }) {
       {!error && !profile ? <LoadingLabel>Loading personal records…</LoadingLabel> : null}
       {profile ? (
         <>
-          <RecordTabs view={view} onView={setView} id={tabId} />
+          <RecordTabs view={view} onView={setView} id={tabId} views={VIEWS} label="Personal record views" />
           <div id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${view}`} tabIndex={0}>
             {view === 'career' ? <CareerTotals career={profile.career} /> : <RecordHighs profile={profile} view={view} />}
           </div>
@@ -271,8 +123,8 @@ export default function PersonalRecords() {
         )}
       </div>
       <SourceNote>
-        Available NBA and BAA box scores through {dateLabel(index.through)}. Playoff runs cover completed postseasons
-        through {index.completed}. Play-in and NBA Cup final games are excluded.
+        Available NBA and BAA box scores through {recordDateLabel(PLAYER_ARCHIVE_DATE)}. Playoff runs cover completed postseasons
+        through {PLAYER_PLAYOFF_THROUGH}. Play-in and NBA Cup final games are excluded.
       </SourceNote>
     </>
   );

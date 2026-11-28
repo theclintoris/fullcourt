@@ -13,6 +13,8 @@ const {
   getTeamStats,
   getPlayerStats,
   getStandings,
+  getCupStandings,
+  getCupKnockout,
   getDailyLeaders,
 } = require('./league-service.cjs');
 const recordsService = require('./records-service.cjs');
@@ -206,6 +208,16 @@ ipcMain.handle('nba:player-stats', async (event, payload = {}) => {
 ipcMain.handle('nba:standings', async (event, payload = {}) => {
   assertTrustedSender(event);
   return respond(() => getStandings(payload.seasonYear));
+});
+
+ipcMain.handle('nba:cup-standings', async (event) => {
+  assertTrustedSender(event);
+  return respond(getCupStandings);
+});
+
+ipcMain.handle('nba:cup-knockout', async (event, payload = {}) => {
+  assertTrustedSender(event);
+  return respond(() => getCupKnockout(payload.year));
 });
 
 ipcMain.handle('nba:daily-leaders', async (event, payload = {}) => {

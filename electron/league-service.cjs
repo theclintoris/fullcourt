@@ -1,12 +1,10 @@
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
 const cheerio = require('cheerio');
 const { ServiceError, getScoreboard, getGame } = require('./nba-service.cjs');
+const { parseCupStandings } = require('./cup-standings.cjs');
 
 const BBR_ORIGIN = 'https://www.basketball-reference.com';
-const FALLBACK_PATH = path.join(__dirname, '..', 'src', 'data', 'league-fallback.json');
 let fallbackLeague = null;
 const LEAGUE_TIMEOUT_MS = 20000;
 const USER_AGENT =
@@ -24,43 +22,43 @@ function pruneCache() {
   for (const [key] of oldest) cache.delete(key);
 }
 
-async function fetchText(url, attempt = 0) {
+async function fetchText(url, attempt = 0, source = 'Basketball Reference') {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LEAGUE_TIMEOUT_MS);
   try {
     const response = await fetch(url, {
       signal: controller.signal,
-      headers: {
+      headers: source === 'Basketball Reference' ? {
         accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'accept-language': 'en-US,en;q=0.9',
         'user-agent': USER_AGENT,
-      },
+      } : undefined,
     });
 
     if (!response.ok) {
       const status = response.status;
       if (status === 404) {
         throw new ServiceError(
-          'That season or stat table is not available from Basketball Reference.',
+          `That resource is not available from ${source}.`,
           'NOT_FOUND',
           404,
         );
       }
       if (status === 429) {
         throw new ServiceError(
-          'Basketball Reference is rate limiting requests. Showing the cached league snapshot.',
+          `${source} is rate limiting requests.`,
           'RATE_LIMITED',
           429,
         );
       }
       if (status >= 500 && attempt < 2) {
         await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
-        return fetchText(url, attempt + 1);
+        return fetchText(url, attempt + 1, source);
       }
       throw new ServiceError(
         status === 403
-          ? 'Basketball Reference declined the data request. Try again in a minute.'
-          : `Basketball Reference returned an error (${status}).`,
+          ? `${source} declined the data request. Try again in a minute.`
+          : `${source} returned an error (${status}).`,
         status === 403 ? 'UPSTREAM_BLOCKED' : 'UPSTREAM_STATUS',
         status,
       );
@@ -73,14 +71,14 @@ async function fetchText(url, attempt = 0) {
       return fetchText(url, attempt + 1);
     }
     if (error.name === 'AbortError' || error.name === 'TimeoutError') {
-      throw new ServiceError('Basketball Reference took too long to respond.', 'TIMEOUT');
+      throw new ServiceError(`${source} took too long to respond.`, 'TIMEOUT');
     }
     if (attempt < 1) {
       await new Promise((resolve) => setTimeout(resolve, 500));
-      return fetchText(url, attempt + 1);
+      return fetchText(url, attempt + 1, source);
     }
     throw new ServiceError(
-      'Could not reach Basketball Reference. Check your internet connection and try again.',
+      `Could not reach ${source}. Check your internet connection and try again.`,
       'NETWORK_ERROR',
     );
   } finally {
@@ -182,7 +180,7 @@ function seasonLabel(year) {
 function getFallbackSeason(year) {
   if (!fallbackLeague) {
     try {
-      fallbackLeague = JSON.parse(fs.readFileSync(FALLBACK_PATH, 'utf8'));
+      fallbackLeague = require('../src/data/league-fallback.json');
     } catch {
       fallbackLeague = { seasons: {} };
     }
@@ -995,7 +993,34 @@ async function getDailyLeaders(date) {
   });
 }
 
+function getCupStandings() {
+  return cachedFetch('espn:nba-cup', 60_000, 72 * 60 * 60_000, async () =>
+    parseCupStandings(await fetchText('https://www.espn.com/nba/standings/_/view/nba-cup', 0, 'ESPN')));
+}
+
+const CUP_ROUNDS = {
+  2026: [
+    { name: 'Quarterfinals', dates: ['20261204', '20261205'] },
+    { name: 'Semifinals', dates: ['20261208', '20261209'] },
+    { name: 'Championship', dates: ['20261211'] },
+  ],
+};
+
+async function getCupKnockout(year) {
+  const rounds = CUP_ROUNDS[Number(year)] || [];
+  const boards = await Promise.all(rounds.map(async ({ name, dates }) => {
+    const results = await Promise.allSettled(dates.map((date) => getScoreboard(date)));
+    const games = results.flatMap((result) => result.status === 'fulfilled'
+      ? result.value.data.games.filter((game) => game.cupNote && !/group play/i.test(game.cupNote))
+      : []);
+    return { name, dates, games, incomplete: results.some((result) => result.status === 'rejected' || result.value.stale) };
+  }));
+  return { data: boards, fetchedAt: Date.now(), stale: boards.some(({ incomplete }) => incomplete) };
+}
+
 module.exports = {
+  getCupStandings,
+  getCupKnockout,
   getTeamStats,
   getPlayerStats,
   getStandings,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import DailyLeaders from './components/DailyLeaders.jsx';
 import EraLab from './components/EraLab.jsx';
 import GameCenter from './components/GameCenter.jsx';
@@ -10,16 +10,24 @@ import Standings from './components/Standings.jsx';
 import StatsHub from './components/StatsHub.jsx';
 import TitleBar from './components/TitleBar.jsx';
 import TopNav from './components/TopNav.jsx';
+import { LoadingLabel } from './components/ui.jsx';
 import { useGame, useScoreboard } from './hooks/useNbaData.js';
 import { nbaTodayKey } from './lib/format.js';
 import { currentSeasonYear } from './lib/season.js';
+
+const ComparePlayers = lazy(() => import('./components/ComparePlayers.jsx'));
+const NbaCup = lazy(() => import('./components/NbaCup.jsx'));
+const NbaHistory = lazy(() => import('./components/NbaHistory.jsx'));
 
 const SECTION_LABELS = {
   games: 'NBA GAME CENTER',
   daily: 'DAILY LEADERS',
   stats: 'LEAGUE STATS',
   standings: 'STANDINGS',
+  cup: 'NBA CUP',
+  history: 'NBA HISTORY',
   records: 'RECORD BOOK',
+  compare: 'COMPARE PLAYERS',
   era: 'ERA LAB',
 };
 
@@ -28,7 +36,10 @@ const PAGE_ARIA = {
   daily: 'NBA daily stat leaders',
   stats: 'NBA team and player stats',
   standings: 'NBA standings',
+  cup: 'NBA Cup',
+  history: 'NBA history',
   records: 'NBA record book',
+  compare: 'Compare NBA players',
   era: 'NBA era comparison lab',
 };
 
@@ -152,6 +163,20 @@ export default function App() {
       return <Standings seasonYear={leagueSeason} onSeasonChange={setLeagueSeason} />;
     }
     if (page === 'records') return <RecordsBook />;
+    if (page === 'cup' || page === 'history') {
+      return (
+        <Suspense fallback={<LoadingLabel>Loading {PAGE_ARIA[page]}…</LoadingLabel>}>
+          {page === 'cup' ? <NbaCup /> : <NbaHistory />}
+        </Suspense>
+      );
+    }
+    if (page === 'compare') {
+      return (
+        <Suspense fallback={<LoadingLabel>Loading player comparison…</LoadingLabel>}>
+          <ComparePlayers />
+        </Suspense>
+      );
+    }
     if (page === 'era') return <EraLab />;
     if (selectedGameId) {
       return (

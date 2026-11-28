@@ -290,6 +290,8 @@ function normalizeScoreboard(raw) {
       shortName: event.shortName || `${normalizedAway.abbreviation} @ ${normalizedHome.abbreviation}`,
       status,
       seasonYear,
+      cupNote: competition.notes?.find((note) => /(?:NBA Cup|In-Season Tournament)/i.test(note.headline || ''))?.headline || '',
+      timeValid: competition.timeValid !== false,
       venue: competition.venue?.fullName || '',
       broadcast: normalizeBroadcast(competition, event.broadcasts),
       odds: normalizeOdds(competition.odds),

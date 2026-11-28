@@ -571,8 +571,29 @@
 }
 
 @media (max-width: 480px) {
+  .topnav {
+    flex-basis: auto;
+    height: auto;
+    padding-block: 4px;
+  }
+
+  .topnav-inner {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow: visible;
+  }
+
   .topnav-item {
     padding: 0 5px;
+  }
+
+  .topnav-item [data-compact-label] {
+    font-size: 0;
+  }
+
+  .topnav-item [data-compact-label]::after {
+    content: attr(data-compact-label);
+    font-size: 10px;
   }
 
   .league-title {

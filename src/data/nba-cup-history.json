@@ -1,0 +1,26 @@
+[
+  {
+    "year": 2025,
+    "champion": "New York Knicks",
+    "runnerUp": "San Antonio Spurs",
+    "score": "124–113",
+    "mvp": "Jalen Brunson",
+    "team": ["Jalen Brunson · Knicks", "Luka Dončić · Lakers", "De’Aaron Fox · Spurs", "Shai Gilgeous-Alexander · Thunder", "Karl-Anthony Towns · Knicks"]
+  },
+  {
+    "year": 2024,
+    "champion": "Milwaukee Bucks",
+    "runnerUp": "Oklahoma City Thunder",
+    "score": "97–81",
+    "mvp": "Giannis Antetokounmpo",
+    "team": ["Giannis Antetokounmpo · Bucks", "Shai Gilgeous-Alexander · Thunder", "Damian Lillard · Bucks", "Alperen Şengün · Rockets", "Trae Young · Hawks"]
+  },
+  {
+    "year": 2023,
+    "champion": "Los Angeles Lakers",
+    "runnerUp": "Indiana Pacers",
+    "score": "123–109",
+    "mvp": "LeBron James",
+    "team": ["Giannis Antetokounmpo · Bucks", "Anthony Davis · Lakers", "Kevin Durant · Suns", "Tyrese Haliburton · Pacers", "LeBron James · Lakers"]
+  }
+]
