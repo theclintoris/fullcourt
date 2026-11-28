@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  fetchCupKnockout,
+  fetchCupStandings,
   fetchDailyLeaders,
   fetchPlayerStats,
   fetchStandings,
@@ -104,6 +106,14 @@ export function useStandings(seasonYear) {
   return useResource(() => fetchStandings(seasonYear), [seasonYear], {
     pollMs: isCurrent ? 60_000 : 0,
   });
+}
+
+export function useCupStandings() {
+  return useResource(fetchCupStandings, [], { pollMs: 60_000 });
+}
+
+export function useCupKnockout(year) {
+  return useResource(() => fetchCupKnockout(year), [year], { pollMs: 60_000 });
 }
 
 export function useDailyLeaders(dateKey) {

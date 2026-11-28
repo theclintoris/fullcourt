@@ -76,6 +76,14 @@ export function fetchStandings(seasonYear) {
   return unwrap(getBridge().standings(seasonYear));
 }
 
+export function fetchCupStandings() {
+  return unwrap(getBridge().cupStandings());
+}
+
+export function fetchCupKnockout(year) {
+  return unwrap(getBridge().cupKnockout(year));
+}
+
 export function fetchDailyLeaders(dateKey) {
   const digits = String(dateKey || '').replace(/-/g, '');
   return unwrap(getBridge().dailyLeaders(digits || null));

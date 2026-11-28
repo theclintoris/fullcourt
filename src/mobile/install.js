@@ -113,6 +113,8 @@ export async function installMobileBridge() {
     teamStats: (seasonYear) => call(() => services.getTeamStats(seasonYear)),
     playerStats: (seasonYear) => call(() => services.getPlayerStats(seasonYear)),
     standings: (seasonYear) => call(() => services.getStandings(seasonYear)),
+    cupStandings: () => call(services.getCupStandings),
+    cupKnockout: (year) => call(() => services.getCupKnockout(year)),
     dailyLeaders: (date) => call(() => services.getDailyLeaders(date)),
     windowControls: {
       minimize: noop,

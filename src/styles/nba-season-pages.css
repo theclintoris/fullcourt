@@ -1,0 +1,219 @@
+.season-view-control,
+.season-page-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.season-page-toolbar {
+  justify-content: space-between;
+}
+
+.season-page-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.season-view-control button,
+.history-toolbar select,
+.season-history-index button {
+  padding: 6px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.season-view-control button[aria-pressed='true'],
+.season-history-index button[aria-pressed='true'] {
+  border-color: var(--line-orange);
+  color: var(--orange-light);
+  background: var(--orange-wash);
+}
+
+.season-muted {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.cup-group-grid,
+.season-card-grid,
+.history-detail-grid {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+
+.cup-group-grid,
+.history-detail-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.season-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+.season-panel {
+  min-width: 0;
+  padding: clamp(10px, 1.6vw, 18px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.season-panel h2 {
+  margin-bottom: 8px;
+  font: 700 clamp(23px, 2.6vw, 34px)/1 var(--font-display);
+}
+
+.season-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.season-table :is(th, td) {
+  padding: 7px 5px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.season-table thead th {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.season-table small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.cup-table :is(th, td):not(:first-child),
+.history-leaders-table :is(th, td):last-child {
+  text-align: right;
+}
+
+.cup-team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cup-team .team-logo {
+  flex: 0 0 auto;
+}
+
+.season-table .cup-qualified {
+  color: var(--orange-light);
+}
+
+.cup-match-team,
+.cup-mvp,
+.title-history-card > p:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 12px;
+}
+
+.cup-knockout-game {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cup-match-team {
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.cup-mvp,
+.title-history-card > p:last-child {
+  margin-top: 10px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.cup-history-card details,
+.season-history-index {
+  margin-top: 10px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.season-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.history-toolbar {
+  justify-content: flex-start;
+}
+
+.history-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.history-awards {
+  display: grid;
+  margin: 0;
+}
+
+.history-awards > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.history-awards dt {
+  color: var(--text-muted);
+}
+
+.history-awards dd {
+  margin: 0;
+}
+
+.history-era-note {
+  align-self: center;
+}
+
+.history-index-table {
+  margin-top: 10px;
+}
+
+@media (max-width: 840px) {
+  .cup-group-grid,
+  .history-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .season-table {
+    font-size: 11px;
+  }
+
+  .season-table :is(th, td) {
+    padding-inline: 3px;
+  }
+
+  .cup-table .team-logo {
+    display: none;
+  }
+}

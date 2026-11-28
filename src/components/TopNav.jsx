@@ -1,18 +1,24 @@
 import {
   BarChart3,
+  BookOpen,
   FlaskConical,
   ListOrdered,
   Radio,
   Trophy,
+  Medal,
+  UsersRound,
   Zap,
 } from 'lucide-react';
 
 export const PAGE_ITEMS = [
   { id: 'games', label: 'Scores', icon: Radio },
-  { id: 'daily', label: 'Daily Leaders', icon: Zap },
+  { id: 'daily', label: 'Daily Leaders', compactLabel: 'Leaders', icon: Zap },
   { id: 'stats', label: 'Stats', icon: BarChart3 },
   { id: 'standings', label: 'Standings', icon: ListOrdered },
+  { id: 'cup', label: 'NBA Cup', compactLabel: 'Cup', icon: Medal },
+  { id: 'history', label: 'NBA History', compactLabel: 'History', icon: BookOpen },
   { id: 'records', label: 'Records', icon: Trophy },
+  { id: 'compare', label: 'Compare Players', compactLabel: 'Compare', icon: UsersRound },
   { id: 'era', label: 'Era Lab', icon: FlaskConical },
 ];
 
@@ -28,12 +34,13 @@ export default function TopNav({ page, onNavigate, liveCount = 0 }) {
               type="button"
               key={item.id}
               role="tab"
+              aria-label={item.label}
               aria-selected={active}
               className={`topnav-item ${active ? 'topnav-item--active' : ''}`}
               onClick={() => onNavigate(item.id)}
             >
               <Icon size={14} aria-hidden="true" />
-              <span>{item.label}</span>
+              <span data-compact-label={item.compactLabel}>{item.label}</span>
             </button>
           );
         })}

@@ -10,9 +10,9 @@ Built with Electron, React, Vite, and Capacitor. Live game data comes from ESPN'
 
 Windows builds are published on the [GitHub Releases page](https://github.com/theclintoris/fullcourt/releases/latest).
 
-- **`FullCourt-Portable-1.4.0.exe`** — single-file portable build; no installation required.
-- **`FullCourt-1.4.0-win-x64.zip`** — extract the folder and run `FullCourt.exe`.
-- **`FullCourt-Setup-1.4.0.exe`** — standard Windows installer.
+- **`FullCourt-Portable-1.5.0.exe`** — single-file portable build; no installation required.
+- **`FullCourt-1.5.0-win-x64.zip`** — extract the folder and run `FullCourt.exe`.
+- **`FullCourt-Setup-1.5.0.exe`** — standard Windows installer.
 
 The builds are unsigned, so Windows SmartScreen may show a warning on first launch. Choose **More info → Run anyway**, or run `Unblock-File` on the downloaded file. A League Pass subscription is needed to watch games; the button opens the official NBA site.
 
@@ -38,6 +38,10 @@ The builds are unsigned, so Windows SmartScreen may show a warning on first laun
 Under **Records → Teams → Franchise records**, browse all 30 teams by current or former name. Each profile includes regular-season and playoff win–loss totals, title seasons, single-game and single-season records, streaks, and every completed season's results and per-game stats. The current season appears separately when ESPN standings are available.
 
 Under **Records → Player search**, look up more than 5,000 NBA and BAA players. Each profile has five views for regular-season game highs, playoff game highs, season highs, full playoff runs and career totals. The record book includes shooting makes, attempts and rates, traditional box-score stats, Game Score, effective field goal percentage, true shooting, and season PER and BPM.
+
+In **Compare Players**, select two to five players in the archive. Each player has a column, with stat names down the left. Compare personal records, choose a regular season for each player to see per-game stats, or compare career totals and per-game averages for the regular season and playoffs.
+
+**NBA Cup** shows the current six groups, qualification status, point differential, knockout fixtures, and past winners, MVPs and All-Tournament teams. **NBA History** covers all 80 completed seasons from 1946–47 through 2025–26, with a sortable season index, award winners, regular-season stat leaders, conference champions and MVPs, and NBA champions and Finals MVPs.
 
 Advanced game metrics are derived locally. Era adjustments are experimental and clearly labeled; they are context, not a claim about who would win.
 
@@ -94,9 +98,9 @@ npm run dist        # both
 
 Artifacts are written to `release/`:
 
-- `FullCourt-Setup-1.4.0.exe`
-- `FullCourt-Portable-1.4.0.exe`
-- `FullCourt-1.4.0-win-x64.zip` — unpack-and-run folder build (most portable option)
+- `FullCourt-Setup-1.5.0.exe`
+- `FullCourt-Portable-1.5.0.exe`
+- `FullCourt-1.5.0-win-x64.zip` — unpack-and-run folder build
 
 The Windows release is unsigned, so Windows SmartScreen may warn on first launch.
 
@@ -135,6 +139,8 @@ Record book:
 - a franchise archive through 2025–26, including BAA and ABA seasons where applicable. Results come from [Basketball Reference](https://www.basketball-reference.com/teams/) and [StatMuse](https://www.statmuse.com/nba/team/toronto-raptors-51/history), with per-game stats from the [Basketball Reference extract on Kaggle](https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats). Rebuild the archive with [the franchise records script](scripts/build-franchise-records.py).
 - franchise game records and postseason win–loss totals from [FiveThirtyEight's NBA Elo archive](https://github.com/fivethirtyeight/data/tree/master/nba-elo), [Eoin Moore's game logs](https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores), and ESPN schedules. The build verifies each regular-season game log against the franchise's season record.
 - offline player profiles through 16 November 2026, with completed playoff runs through 2025–26. The archive combines [Basketball Reference-derived historical box scores](https://www.kaggle.com/datasets/gonzalogigena/nba-all-time-stats), [season totals and advanced stats](https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats), [recent game logs](https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores), and ESPN box scores. See [the player records build script](scripts/build-player-records.py).
+- NBA History uses the [official NBA Guide](https://cdn.nba.com/manage/2026/10/2026-27-NBA-Guide_v2.pdf) and the season totals archive. [History build script](scripts/build-nba-history.py)
+- NBA Cup standings and knockout games come from ESPN. Cup results and honors come from the [NBA Cup winners archive](https://www.nba.com/news/history-emirates-nba-cup-winners-index).
 
 The renderer has no network access. HTML runs behind a strict CSP, `connect-src` is disabled, and all live requests pass through context-isolated preload IPC. Responses are cached in the main process with stale-cache fallback when a feed is unavailable. Basketball Reference rate limits are respected with a serial request queue. On Android, the same service bundle runs inside the app and routes requests through Capacitor's native HTTP bridge; no browser CORS permission is used.
 

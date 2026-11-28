@@ -1,0 +1,397 @@
+{
+  "capturedAt": "2026-11-28T04:07:35.310Z",
+  "year": 2026,
+  "season": "2026-27",
+  "groups": [
+    {
+      "name": "East Group A",
+      "teams": [
+        {
+          "abbreviation": "DET",
+          "displayName": "Detroit Pistons",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/det.png",
+          "status": "Group winner",
+          "wins": 3,
+          "losses": 1,
+          "winPct": 0.75,
+          "pointsFor": 429,
+          "pointsAgainst": 383,
+          "differential": 46
+        },
+        {
+          "abbreviation": "TOR",
+          "displayName": "Toronto Raptors",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/tor.png",
+          "status": "Eliminated",
+          "wins": 3,
+          "losses": 1,
+          "winPct": 0.75,
+          "pointsFor": 464,
+          "pointsAgainst": 430,
+          "differential": 34
+        },
+        {
+          "abbreviation": "ORL",
+          "displayName": "Orlando Magic",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/orl.png",
+          "status": "Eliminated",
+          "wins": 3,
+          "losses": 1,
+          "winPct": 0.75,
+          "pointsFor": 427,
+          "pointsAgainst": 428,
+          "differential": -1
+        },
+        {
+          "abbreviation": "BKN",
+          "displayName": "Brooklyn Nets",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/bkn.png",
+          "status": "Eliminated",
+          "wins": 1,
+          "losses": 3,
+          "winPct": 0.25,
+          "pointsFor": 409,
+          "pointsAgainst": 444,
+          "differential": -35
+        },
+        {
+          "abbreviation": "MIL",
+          "displayName": "Milwaukee Bucks",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/mil.png",
+          "status": "Eliminated",
+          "wins": 0,
+          "losses": 4,
+          "winPct": 0,
+          "pointsFor": 401,
+          "pointsAgainst": 445,
+          "differential": -44
+        }
+      ]
+    },
+    {
+      "name": "East Group B",
+      "teams": [
+        {
+          "abbreviation": "PHI",
+          "displayName": "Philadelphia 76ers",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/phi.png",
+          "status": "Group winner",
+          "wins": 3,
+          "losses": 1,
+          "winPct": 0.75,
+          "pointsFor": 415,
+          "pointsAgainst": 403,
+          "differential": 12
+        },
+        {
+          "abbreviation": "MIA",
+          "displayName": "Miami Heat",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/mia.png",
+          "status": "Eliminated",
+          "wins": 3,
+          "losses": 1,
+          "winPct": 0.75,
+          "pointsFor": 490,
+          "pointsAgainst": 462,
+          "differential": 28
+        },
+        {
+          "abbreviation": "CLE",
+          "displayName": "Cleveland Cavaliers",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/cle.png",
+          "status": "Eliminated",
+          "wins": 2,
+          "losses": 2,
+          "winPct": 0.5,
+          "pointsFor": 470,
+          "pointsAgainst": 468,
+          "differential": 2
+        },
+        {
+          "abbreviation": "IND",
+          "displayName": "Indiana Pacers",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/ind.png",
+          "status": "Eliminated",
+          "wins": 1,
+          "losses": 3,
+          "winPct": 0.25,
+          "pointsFor": 437,
+          "pointsAgainst": 488,
+          "differential": -51
+        },
+        {
+          "abbreviation": "NY",
+          "displayName": "New York Knicks",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/ny.png",
+          "status": "Eliminated",
+          "wins": 1,
+          "losses": 3,
+          "winPct": 0.25,
+          "pointsFor": 423,
+          "pointsAgainst": 414,
+          "differential": 9
+        }
+      ]
+    },
+    {
+      "name": "East Group C",
+      "teams": [
+        {
+          "abbreviation": "ATL",
+          "displayName": "Atlanta Hawks",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/atl.png",
+          "status": "Group winner",
+          "wins": 3,
+          "losses": 1,
+          "winPct": 0.75,
+          "pointsFor": 454,
+          "pointsAgainst": 440,
+          "differential": 14
+        },
+        {
+          "abbreviation": "BOS",
+          "displayName": "Boston Celtics",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/bos.png",
+          "status": "Qualified",
+          "wins": 3,
+          "losses": 1,
+          "winPct": 0.75,
+          "pointsFor": 461,
+          "pointsAgainst": 394,
+          "differential": 67
+        },
+        {
+          "abbreviation": "WSH",
+          "displayName": "Washington Wizards",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/wsh.png",
+          "status": "Eliminated",
+          "wins": 2,
+          "losses": 2,
+          "winPct": 0.5,
+          "pointsFor": 441,
+          "pointsAgainst": 443,
+          "differential": -2
+        },
+        {
+          "abbreviation": "CHI",
+          "displayName": "Chicago Bulls",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/chi.png",
+          "status": "Eliminated",
+          "wins": 2,
+          "losses": 2,
+          "winPct": 0.5,
+          "pointsFor": 437,
+          "pointsAgainst": 445,
+          "differential": -8
+        },
+        {
+          "abbreviation": "CHA",
+          "displayName": "Charlotte Hornets",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/cha.png",
+          "status": "Eliminated",
+          "wins": 0,
+          "losses": 4,
+          "winPct": 0,
+          "pointsFor": 361,
+          "pointsAgainst": 432,
+          "differential": -71
+        }
+      ]
+    },
+    {
+      "name": "West Group A",
+      "teams": [
+        {
+          "abbreviation": "DAL",
+          "displayName": "Dallas Mavericks",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/dal.png",
+          "status": "Group winner",
+          "wins": 3,
+          "losses": 0,
+          "winPct": 1,
+          "pointsFor": 348,
+          "pointsAgainst": 312,
+          "differential": 36
+        },
+        {
+          "abbreviation": "DEN",
+          "displayName": "Denver Nuggets",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/den.png",
+          "status": "",
+          "wins": 2,
+          "losses": 1,
+          "winPct": 0.667,
+          "pointsFor": 361,
+          "pointsAgainst": 364,
+          "differential": -3
+        },
+        {
+          "abbreviation": "HOU",
+          "displayName": "Houston Rockets",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/hou.png",
+          "status": "Eliminated",
+          "wins": 2,
+          "losses": 2,
+          "winPct": 0.5,
+          "pointsFor": 476,
+          "pointsAgainst": 471,
+          "differential": 5
+        },
+        {
+          "abbreviation": "PHX",
+          "displayName": "Phoenix Suns",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/phx.png",
+          "status": "Eliminated",
+          "wins": 1,
+          "losses": 2,
+          "winPct": 0.333,
+          "pointsFor": 335,
+          "pointsAgainst": 344,
+          "differential": -9
+        },
+        {
+          "abbreviation": "UTAH",
+          "displayName": "Utah Jazz",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/utah.png",
+          "status": "Eliminated",
+          "wins": 0,
+          "losses": 3,
+          "winPct": 0,
+          "pointsFor": 319,
+          "pointsAgainst": 348,
+          "differential": -29
+        }
+      ]
+    },
+    {
+      "name": "West Group B",
+      "teams": [
+        {
+          "abbreviation": "MEM",
+          "displayName": "Memphis Grizzlies",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/mem.png",
+          "status": "Group winner",
+          "wins": 3,
+          "losses": 1,
+          "winPct": 0.75,
+          "pointsFor": 468,
+          "pointsAgainst": 445,
+          "differential": 23
+        },
+        {
+          "abbreviation": "MIN",
+          "displayName": "Minnesota Timberwolves",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/min.png",
+          "status": "",
+          "wins": 3,
+          "losses": 1,
+          "winPct": 0.75,
+          "pointsFor": 464,
+          "pointsAgainst": 430,
+          "differential": 34
+        },
+        {
+          "abbreviation": "OKC",
+          "displayName": "Oklahoma City Thunder",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/okc.png",
+          "status": "Eliminated",
+          "wins": 2,
+          "losses": 2,
+          "winPct": 0.5,
+          "pointsFor": 472,
+          "pointsAgainst": 443,
+          "differential": 29
+        },
+        {
+          "abbreviation": "LAC",
+          "displayName": "LA Clippers",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/lac.png",
+          "status": "Eliminated",
+          "wins": 1,
+          "losses": 2,
+          "winPct": 0.333,
+          "pointsFor": 311,
+          "pointsAgainst": 354,
+          "differential": -43
+        },
+        {
+          "abbreviation": "NO",
+          "displayName": "New Orleans Pelicans",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/no.png",
+          "status": "Eliminated",
+          "wins": 0,
+          "losses": 3,
+          "winPct": 0,
+          "pointsFor": 340,
+          "pointsAgainst": 383,
+          "differential": -43
+        }
+      ]
+    },
+    {
+      "name": "West Group C",
+      "teams": [
+        {
+          "abbreviation": "SA",
+          "displayName": "San Antonio Spurs",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/sa.png",
+          "status": "",
+          "wins": 2,
+          "losses": 1,
+          "winPct": 0.667,
+          "pointsFor": 358,
+          "pointsAgainst": 310,
+          "differential": 48
+        },
+        {
+          "abbreviation": "POR",
+          "displayName": "Portland Trail Blazers",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/por.png",
+          "status": "",
+          "wins": 2,
+          "losses": 1,
+          "winPct": 0.667,
+          "pointsFor": 354,
+          "pointsAgainst": 342,
+          "differential": 12
+        },
+        {
+          "abbreviation": "GS",
+          "displayName": "Golden State Warriors",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/gs.png",
+          "status": "",
+          "wins": 2,
+          "losses": 1,
+          "winPct": 0.667,
+          "pointsFor": 326,
+          "pointsAgainst": 328,
+          "differential": -2
+        },
+        {
+          "abbreviation": "LAL",
+          "displayName": "Los Angeles Lakers",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/lal.png",
+          "status": "",
+          "wins": 2,
+          "losses": 1,
+          "winPct": 0.667,
+          "pointsFor": 325,
+          "pointsAgainst": 334,
+          "differential": -9
+        },
+        {
+          "abbreviation": "SAC",
+          "displayName": "Sacramento Kings",
+          "logo": "https://a.espncdn.com/i/teamlogos/nba/500/sac.png",
+          "status": "Eliminated",
+          "wins": 0,
+          "losses": 4,
+          "winPct": 0,
+          "pointsFor": 430,
+          "pointsAgainst": 479,
+          "differential": -49
+        }
+      ]
+    }
+  ]
+}

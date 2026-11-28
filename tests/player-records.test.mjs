@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import index from '../src/data/player-records-index.json' with { type: 'json' };
 import {
+  careerComparisonValue,
   findRecordPlayers,
   formatPlayerRecord,
+  getPlayerHigh,
   indexPlayerNames,
   playerRecordShard,
 } from '../src/lib/player-records.js';
@@ -68,4 +70,41 @@ test('historically unavailable counts remain absent', () => {
   assert.equal(high(wilt, 'game', 'stl'), undefined);
   assert.equal(wilt.career[0][1][positions.blk], null);
   assert.equal(wilt.career[0][1][positions.fgm], 12681);
+});
+
+test('season comparisons use full-season counts, weighted rates and available years', () => {
+  const seasons = Array.from({ length: 16 }, (_, shard) => JSON.parse(
+    readFileSync(new URL(`../src/data/player-seasons/${shard}.json`, import.meta.url), 'utf8'),
+  ));
+  for (const [id, name] of index.players) {
+    const lines = seasons[playerRecordShard(id)][id];
+    assert.ok(Array.isArray(lines), name);
+    if (!lines.length) assert.equal(recordFor(id).career[0][0], 0, name);
+    assert.deepEqual(lines.map(([year]) => year), [...new Set(lines.map(([year]) => year))].sort((a, b) => b - a));
+  }
+  const jordan = seasons[playerRecordShard('jordami01')].jordami01;
+  const [, , games, minutes, values] = jordan.find(([year]) => year === 1987);
+  assert.equal(games, 82);
+  assert.equal(minutes, 40.0);
+  assert.equal(values[positions.pts], 37.1);
+  const luka = seasons[playerRecordShard('doncilu01')].doncilu01;
+  const [, teams, tradedGames] = luka.find(([year]) => year === 2025);
+  assert.equal(teams, 'DAL, LAL');
+  assert.equal(tradedGames, 50);
+});
+
+test('the comparison preserves record context, excludes the other selection and handles partial stats', () => {
+  const players = indexPlayerNames(index.players);
+  const excluded = ['jordami01', 'jamesle01', 'bryanko01', 'curryst01'];
+  assert.equal(findRecordPlayers(players, 'Michael Jordan', 25, excluded).total, 0);
+  assert.equal(findRecordPlayers(players, 'LeBron James', 25, excluded).total, 0);
+  assert.equal(findRecordPlayers(players, 'Wilt Chamberlain', 25, excluded).players[0].id, 'chambwi01');
+  const jordan = recordFor('jordami01');
+  assert.deepEqual(getPlayerHigh(jordan, 'playoffGame', positions.pts), {
+    value: 63,
+    detail: '20 Apr 1986 · CHI vs. BOS',
+  });
+  const points = { position: positions.pts, format: 'count' };
+  assert.equal(formatPlayerRecord(careerComparisonValue(jordan.career[0], points, true).value, 'decimal'), '30.1');
+  assert.equal(careerComparisonValue([10, [3], [0]], points, true).value, null);
 });

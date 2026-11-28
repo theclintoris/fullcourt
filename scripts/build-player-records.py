@@ -170,6 +170,17 @@ class Totals:
                 partial.add(key)
         return [self.games, [values.get(key) for key in KEYS], [i for i, key in enumerate(KEYS) if key in partial]]
 
+    def season_averages(self, year, advanced):
+        counts = self.complete_counts()
+        values = {key: round(count / self.games, 1) if count is not None else None
+                  for key, count in counts.items()}
+        for key in RATES:
+            numerator, denominator = shooting(counts, key)
+            values[key] = round(100 * numerator / denominator, 1) if numerator is not None and denominator else None
+        values.update(advanced)
+        minutes = round(self.sums['min'] / self.games, 1) if self.covered['min'] == self.games else None
+        return [year, ', '.join(sorted(self.teams)), self.games, minutes, [values.get(key) for key in KEYS]]
+
 
 class Highs:
     def __init__(self):
@@ -251,7 +262,7 @@ def read_seasons(directory, completed):
         stints = [row for row in rows if not SUMMARY_TEAMS.fullmatch(row['team'])]
         line = Totals()
         for row in [summary] if summary else stints:
-            line.add(extract_counts(row, 2), row['team'], int(row['g']))
+            line.add({**extract_counts(row, 2), 'min': number(row['mp'])}, row['team'], int(row['g']))
         if summary and stints:
             line.teams = {row['team'] for row in stints}
         players[ref].seasons[year] = line
@@ -370,7 +381,7 @@ def modern_games(directory, players, completed):
         stats = extract_counts(row, 3)
         add_game(player, year, date, team, opponent, stats, playoff)
         if year > completed:
-            player.seasons.setdefault(year, Totals()).add(stats, team)
+            player.seasons.setdefault(year, Totals()).add({**stats, 'min': number(row['numMinutes'])}, team)
         through = max(through, date)
 
     for game_id, date in ESPN_GAMES.items():
@@ -397,11 +408,18 @@ def modern_games(directory, players, completed):
     return through
 
 
+def write_shards(directory, profiles):
+    directory.mkdir(exist_ok=True)
+    for shard, records in enumerate(profiles):
+        rows = (f'  {json.dumps(ref)}: {json.dumps(profile, ensure_ascii=False, separators=(",", ":"))}'
+                for ref, profile in records.items())
+        (directory / f'{shard}.json').write_text('{\n' + ',\n'.join(rows) + '\n}\n', encoding='utf8')
+
+
 def write_archive(players, advanced, through, completed):
     data = ROOT / 'src' / 'data'
-    directory = data / 'player-records'
-    directory.mkdir(exist_ok=True)
     profiles = [dict() for _ in range(SHARDS)]
+    seasons = [dict() for _ in range(SHARDS)]
     index = []
     for ref, player in sorted(players.items(), key=lambda item: (lookup_name(item[1].name), item[0])):
         years = {*player.seasons, *player.playoffs}
@@ -409,11 +427,12 @@ def write_archive(players, advanced, through, completed):
             continue
         shard = sum(map(ord, ref)) % SHARDS
         index.append([ref, player.name, min(years), max(years), sorted(player.aliases)])
-        profiles[shard][ref] = player.result(advanced.get(ref, {}))
-    for shard, records in enumerate(profiles):
-        rows = (f'  {json.dumps(ref)}: {json.dumps(profile, ensure_ascii=False, separators=(",", ":"))}'
-                for ref, profile in records.items())
-        (directory / f'{shard}.json').write_text('{\n' + ',\n'.join(rows) + '\n}\n', encoding='utf8')
+        player_advanced = advanced.get(ref, {})
+        profiles[shard][ref] = player.result(player_advanced)
+        seasons[shard][ref] = [line.season_averages(year, player_advanced.get(year, {}))
+                               for year, line in sorted(player.seasons.items(), reverse=True)]
+    write_shards(data / 'player-records', profiles)
+    write_shards(data / 'player-seasons', seasons)
     (data / 'player-records-index.json').write_text(json.dumps({
         'through': through, 'completed': season_label(completed), 'metrics': METRICS, 'players': index,
     }, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf8')
