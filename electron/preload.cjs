@@ -3,6 +3,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const bridge = {
+  gameAlerts: {
+    settings: () => ipcRenderer.invoke('alerts:settings'),
+    save: (preferences) => ipcRenderer.invoke('alerts:save', preferences),
+  },
   scoreboard: (date) => ipcRenderer.invoke('nba:scoreboard', { date: date || null }),
   game: (gameId) => ipcRenderer.invoke('nba:game', { gameId }),
   player: (playerId, seasonYear) =>

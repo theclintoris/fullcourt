@@ -1,0 +1,72 @@
+.titlebar { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.fullcourt-native .titlebar { grid-template-columns: minmax(0, 1fr) auto auto; }
+@media (max-width: 760px) {
+  .fullcourt-native .titlebar { grid-template-columns: minmax(0, 1fr) auto; }
+  .fullcourt-native .titlebar-meta { display: none; }
+}
+.game-alerts-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  height: 32px;
+  align-self: center;
+  color: var(--text-muted);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  -webkit-app-region: no-drag;
+}
+.game-alerts-button:hover { color: var(--orange-light); }
+.fullcourt-native .game-alerts-button { margin-left: auto; margin-right: 10px; }
+
+.game-alerts-dialog {
+  width: min(560px, calc(100% - 26px));
+  max-height: calc(100% - 26px);
+  padding: 18px;
+  color: var(--text);
+  background: #141c28;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.game-alerts-dialog::backdrop { background: rgb(5 9 15 / 75%); }
+.game-alerts-heading, .game-alerts-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.game-alerts-heading > svg { color: var(--orange-light); }
+.game-alerts-heading h2 { flex: 1; font: 700 28px "Barlow Condensed", sans-serif; margin: 0; }
+.game-alerts-heading button { display: grid; place-items: center; padding: 6px; color: var(--text-muted); }
+.game-alerts-form { display: grid; gap: 15px; margin-top: 14px; }
+.game-alerts-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.game-alerts-form legend { width: 100%; margin-bottom: 8px; font-weight: 700; }
+.game-alerts-form legend span { float: right; color: var(--text-muted); font-size: 12px; font-weight: 400; }
+.game-alerts-search { width: 100%; margin-bottom: 8px; }
+.game-alerts-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: min(245px, 34vh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.game-alerts-teams label, .game-alerts-types label {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.game-alerts-teams label:hover { background: rgb(255 255 255 / 5%); }
+.game-alerts-dialog input[type=checkbox] { width: 16px; height: 16px; flex: 0 0 auto; accent-color: var(--orange); }
+.game-alerts-note, .game-alerts-actions [role=status] { color: var(--text-muted); font-size: 12px; margin: 0; }
+.game-alerts-actions > p { flex: 1; }
+.game-alerts-actions button { padding: 8px 18px; background: var(--orange-wash); border: 1px solid var(--line-orange); border-radius: 7px; color: var(--orange-light); }
+
+@media (max-width: 480px) {
+  .game-alerts-button span { display: none; }
+  .game-alerts-dialog { padding: 14px; }
+  .game-alerts-teams { grid-template-columns: 1fr; }
+}

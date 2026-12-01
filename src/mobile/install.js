@@ -1,7 +1,8 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import bundledRecords from '../data/records.json';
 
 const REQUEST_TIMEOUT_MS = 22_000;
+const nativeGameAlerts = registerPlugin('GameAlerts');
 
 function abortError() {
   return new DOMException('The request was aborted.', 'AbortError');
@@ -147,6 +148,10 @@ export async function installMobileBridge() {
   const { default: services } = await import('./generated-service.js');
 
   window.fullcourt = {
+    gameAlerts: {
+      settings: () => nativeGameAlerts.settings(),
+      save: (preferences) => nativeGameAlerts.save(preferences),
+    },
     scoreboard: (date) => call(() => services.getScoreboard(date)),
     game: (gameId) => call(() => services.getGame(gameId)),
     player: (playerId, seasonYear) => call(() => services.getPlayer(playerId, seasonYear)),

@@ -1,18 +1,14 @@
-# FullCourt 1.5.0 — NBA Cup and NBA History
+# FullCourt 1.6.0
 
-- **NBA Cup** shows current group standings, points for and against, point differential, qualification status and knockout matchups. The Cup archive includes champions, runners-up, final scores, MVPs and All-Tournament teams.
-- **NBA History** covers 80 completed seasons from 1946–47 through 2025–26. Browse by season or sort the year index. Each season includes award winners, regular-season stat leaders, NBA Finals results, and conference champions and MVPs for the years those honors apply.
-- **Compare Players** supports two to five players in a fitted table with one column per player and stat names down the left. Compare records, choose a season independently for each player, or switch between regular-season and playoff career totals and averages.
+- **Favorite teams and game alerts** are available from the bell in the title bar. Select any number of NBA teams and choose which notifications to receive. FullCourt can send one alert at tip-off and one when the score first comes within five points in the final five minutes or overtime.
+- **FullCourt Live Scores** is an Android home-screen widget with the live score, clock, and points, rebounds, and assists leaders. It follows your favorites. Tap the counter to switch games when more than one is live.
 
-## Windows x64 downloads
+Keep FullCourt running on Windows to receive alerts. On Android, allow notifications and open FullCourt before tip-off to start background updates.
 
-- `FullCourt-Portable-1.5.0.exe` runs without installation.
-- `FullCourt-Setup-1.5.0.exe` is the Windows installer.
-- `FullCourt-1.5.0-win-x64.zip` is the unpacked app. Extract it and open `FullCourt.exe`.
+## Downloads
 
-SHA-256 checksums are included. The Windows builds are unsigned.
-
-## Android download
-
-- `FullCourt-1.5.0-android.apk` is a signed APK for direct installation. It includes the same NBA features as the Windows app, including live Record Book refresh.
-- `SHA256SUMS-1.5.0-android.txt` contains the APK checksum.
+- `FullCourt-Setup-1.6.0.exe` is the Windows x64 installer.
+- `FullCourt-Portable-1.6.0.exe` is the portable Windows x64 build.
+- `FullCourt-1.6.0-win-x64.zip` contains the unpacked Windows x64 app.
+- `FullCourt-1.6.0-android.apk` is the signed Android APK and can upgrade the GitHub 1.5.0 APK.
+- `SHA256SUMS-1.6.0.txt` contains the download checksums.

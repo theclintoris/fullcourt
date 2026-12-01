@@ -18,6 +18,7 @@ import './styles/compare-players.css';
 import './styles/nba-season-pages.css';
 import './styles/league-responsive.css';
 import './styles/mobile.css';
+import './styles/game-alerts.css';
 import App from './App.jsx';
 
 async function bootstrap() {
