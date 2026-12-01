@@ -11,3 +11,8 @@
 - `FullCourt-1.5.0-win-x64.zip` is the unpacked app. Extract it and open `FullCourt.exe`.
 
 SHA-256 checksums are included. The Windows builds are unsigned.
+
+## Android download
+
+- `FullCourt-1.5.0-android.apk` is a signed APK for direct installation. It includes the same NBA features as the Windows app, including live Record Book refresh.
+- `SHA256SUMS-1.5.0-android.txt` contains the APK checksum.

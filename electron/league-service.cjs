@@ -68,7 +68,7 @@ async function fetchText(url, attempt = 0, source = 'Basketball Reference') {
   } catch (error) {
     if (error instanceof ServiceError) throw error;
     if ((error.name === 'AbortError' || error.name === 'TimeoutError') && attempt < 1) {
-      return fetchText(url, attempt + 1);
+      return fetchText(url, attempt + 1, source);
     }
     if (error.name === 'AbortError' || error.name === 'TimeoutError') {
       throw new ServiceError(`${source} took too long to respond.`, 'TIMEOUT');

@@ -5,6 +5,29 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 const records = require('../electron/records-service.cjs');
 const { parseLeaderTable, normalizePlayer, normalizeSeason } = records._internal;
+const { createRecordsService } = require('../electron/records-core.cjs');
+
+test('shared records service keeps cached data and backs off when refresh is rate limited', async (t) => {
+  const request = t.mock.method(globalThis, 'fetch', async () =>
+    new Response(null, { status: 429, headers: { 'Retry-After': '120' } }));
+  const service = createRecordsService();
+  const snapshot = { generatedAt: '2024-01-01T00:00:00.000Z' };
+  let state = {};
+  const storage = {
+    readState: () => state,
+    loadSnapshot: () => snapshot,
+    hasSnapshot: () => true,
+    writeSnapshot: () => assert.fail('Failed refresh must preserve the cached snapshot'),
+    writeState: (value) => { state = value; },
+  };
+
+  await assert.rejects(service.syncOnLaunch(storage), { code: 'RATE_LIMITED' });
+  const result = await service.syncOnLaunch(storage);
+  assert.equal(request.mock.callCount(), 1);
+  assert.equal(result.data, snapshot);
+  assert.equal(result.stale, true);
+  assert.match(result.warning, /rate limiting/);
+});
 
 function table(id, headers, rows) {
   return `

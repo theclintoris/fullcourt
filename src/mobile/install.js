@@ -1,4 +1,5 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import bundledRecords from '../data/records.json';
 
 const REQUEST_TIMEOUT_MS = 22_000;
 
@@ -87,6 +88,8 @@ async function call(loader) {
         fetchedAt: result?.fetchedAt || Date.now(),
         stale: Boolean(result?.stale),
         warning: result?.warning || null,
+        refreshing: Boolean(result?.refreshing),
+        lastAttempt: result?.lastAttempt || null,
       },
     };
   } catch (error) {
@@ -96,6 +99,45 @@ async function call(loader) {
 
 const noop = () => Promise.resolve();
 const noopUnsubscribe = () => {};
+
+function createRecordsBridge(service) {
+  const snapshotKey = 'fullcourt.records.snapshot';
+  const stateKey = 'fullcourt.records.state';
+  const read = (key) => {
+    try {
+      return JSON.parse(localStorage.getItem(key));
+    } catch {
+      return null;
+    }
+  };
+  const storage = {
+    readState: () => read(stateKey) || {},
+    loadSnapshot: () => read(snapshotKey) || bundledRecords,
+    hasSnapshot: () => Boolean(read(snapshotKey)),
+    writeSnapshot: (data) => localStorage.setItem(snapshotKey, JSON.stringify(data)),
+    writeState: (data) => localStorage.setItem(stateKey, JSON.stringify(data)),
+  };
+
+  const events = new EventTarget();
+  const subscribe = (name, callback) => {
+    const listener = (event) => callback(event.detail);
+    events.addEventListener(name, listener);
+    return () => events.removeEventListener(name, listener);
+  };
+  const sync = async (loader) => {
+    const result = await call(loader);
+    events.dispatchEvent(new CustomEvent(result.ok ? 'updated' : 'syncerror', { detail: result }));
+    return result;
+  };
+
+  void sync(() => service.syncOnLaunch(storage));
+  return {
+    records: () => call(() => service.getRecords(storage)),
+    refreshRecords: () => sync(() => service.refreshRecords(storage, { force: true })),
+    onRecordsUpdated: (callback) => subscribe('updated', callback),
+    onRecordsSyncError: (callback) => subscribe('syncerror', callback),
+  };
+}
 
 export async function installMobileBridge() {
   if (typeof window === 'undefined' || window.fullcourt) return false;
@@ -116,6 +158,7 @@ export async function installMobileBridge() {
     cupStandings: () => call(services.getCupStandings),
     cupKnockout: (year) => call(() => services.getCupKnockout(year)),
     dailyLeaders: (date) => call(() => services.getDailyLeaders(date)),
+    ...createRecordsBridge(services.createRecordsService()),
     windowControls: {
       minimize: noop,
       toggleMaximize: noop,
