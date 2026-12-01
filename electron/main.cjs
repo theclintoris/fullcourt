@@ -1,7 +1,8 @@
 'use strict';
 
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain, shell, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Notification, shell, session } = require('electron');
+const { createGameAlerts } = require('./game-alerts.cjs');
 const {
   ServiceError,
   getScoreboard,
@@ -24,6 +25,7 @@ const isDevelopment = !app.isPackaged;
 
 let mainWindow = null;
 let recordsSyncStarted = false;
+let gameAlerts;
 
 app.setAppUserModelId(APP_ID);
 
@@ -255,6 +257,16 @@ ipcMain.handle('window:minimize', (event) => {
   BrowserWindow.fromWebContents(event.sender)?.minimize();
 });
 
+ipcMain.handle('alerts:settings', (event) => {
+  assertTrustedSender(event);
+  return { ...gameAlerts.get(), allowed: Notification.isSupported() };
+});
+
+ipcMain.handle('alerts:save', (event, preferences) => {
+  assertTrustedSender(event);
+  return { ...gameAlerts.save(preferences), allowed: Notification.isSupported() };
+});
+
 ipcMain.handle('window:toggle-maximize', (event) => {
   assertTrustedSender(event);
   const window = BrowserWindow.fromWebContents(event.sender);
@@ -289,7 +301,17 @@ if (!gotLock) {
       callback(false);
     });
 
+    gameAlerts = createGameAlerts(app.getPath('userData'), ({ title, body, key }) => {
+      if (!Notification.isSupported()) return;
+      const alert = new Notification({ id: key, title: `FullCourt · ${title}`, body, icon: getIconPath() });
+      alert.on('click', () => {
+        if (mainWindow?.isMinimized()) mainWindow.restore();
+        mainWindow?.focus();
+      });
+      alert.show();
+    });
     createWindow();
+    void gameAlerts.start();
     if (mainWindow) {
       mainWindow.webContents.once('did-finish-load', () => {
         setTimeout(startRecordsSync, 1200);
@@ -304,4 +326,5 @@ if (!gotLock) {
   app.on('window-all-closed', () => {
     app.quit();
   });
+  app.on('before-quit', () => gameAlerts?.stop());
 }

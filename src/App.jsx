@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import DailyLeaders from './components/DailyLeaders.jsx';
 import EraLab from './components/EraLab.jsx';
 import GameCenter from './components/GameCenter.jsx';
+import GameAlerts from './components/GameAlerts.jsx';
 import GameDetail from './components/GameDetail.jsx';
 import PlayerDrawer from './components/PlayerDrawer.jsx';
 import RecordsBook from './components/RecordsBook.jsx';
@@ -51,6 +52,7 @@ export default function App() {
   const [selectedGameId, setSelectedGameId] = useState(null);
   const [playerId, setPlayerId] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [showGameAlerts, setShowGameAlerts] = useState(false);
   const mainPanelRef = useRef(null);
 
   const {
@@ -227,8 +229,10 @@ export default function App() {
         seasonLabel={seasonLabel}
         sectionLabel={SECTION_LABELS[page]}
         onHome={handleHome}
+        onOpenGameAlerts={() => setShowGameAlerts(true)}
       />
       <TopNav page={page} onNavigate={handleNavigate} liveCount={liveCount} />
+      {showGameAlerts ? <GameAlerts onClose={() => setShowGameAlerts(false)} /> : null}
 
       <div className={`app-body ${page !== 'games' ? 'app-body--league' : ''}`}>
         {page === 'games' ? (

@@ -8,13 +8,14 @@ Built with Electron, React, Vite, and Capacitor. Live game data comes from ESPN'
 
 ## Download
 
-Windows builds are published on the [GitHub Releases page](https://github.com/theclintoris/fullcourt/releases/latest).
+Windows and Android builds are published on the [GitHub Releases page](https://github.com/theclintoris/fullcourt/releases/latest).
 
-- **`FullCourt-Portable-1.5.0.exe`** — single-file portable build; no installation required.
-- **`FullCourt-1.5.0-win-x64.zip`** — extract the folder and run `FullCourt.exe`.
-- **`FullCourt-Setup-1.5.0.exe`** — standard Windows installer.
+- **`FullCourt-Portable-1.6.0.exe`** — single-file Windows build.
+- **`FullCourt-1.6.0-win-x64.zip`** — extract the folder and run `FullCourt.exe`.
+- **`FullCourt-Setup-1.6.0.exe`** — standard Windows installer.
+- **`FullCourt-1.6.0-android.apk`** — signed APK for direct installation.
 
-The builds are unsigned, so Windows SmartScreen may show a warning on first launch. Choose **More info → Run anyway**, or run `Unblock-File` on the downloaded file. A League Pass subscription is needed to watch games; the button opens the official NBA site.
+The Windows builds are unsigned, so Windows SmartScreen may show a warning on first launch. Choose **More info → Run anyway**, or run `Unblock-File` on the downloaded file. The League Pass button opens the official NBA site, where a subscription is needed to watch games.
 
 ## What it does
 
@@ -26,6 +27,14 @@ The builds are unsigned, so Windows SmartScreen may show a warning on first laun
 - **Live box score** — traditional and derived advanced columns, team totals, starters/bench, and DNP notes. Live games poll every 12 seconds while the game window is open.
 - **Play-by-play** — newest-first possession log with a scoring filter, period grouping, and running score.
 - **Player drawer** — current-game line, TS%, eFG%, USG%, AST%, REB%, PIE, Game Score, season averages, advanced rates, last-five sparkline, game log, and bio.
+
+### Favorite teams and game alerts
+
+Open **Game alerts** from the bell in the title bar, select as many teams as you follow, and choose either alert type. FullCourt can notify you when a favorite team's game begins and the first time the margin is five points or fewer in the last five minutes of regulation or in overtime.
+
+- **Windows** — keep FullCourt running to receive alerts. The app can be minimized.
+- **Android** — allow FullCourt notifications and open the app before tip-off. Android can limit how long background updates run. If it stops the updates, reopen FullCourt.
+- **Android home-screen widget** — add **FullCourt Live Scores** from your launcher’s widget picker. It follows the same favorites and displays the live score, game clock, and points, rebounds, and assists leaders. Tap the game counter to cycle when multiple favorites are playing. Tap the widget to open FullCourt.
 
 ### League desk
 

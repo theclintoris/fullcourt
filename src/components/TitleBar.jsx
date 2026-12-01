@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, Minus, Square, X } from 'lucide-react';
+import { Bell, Copy, Minus, Square, X } from 'lucide-react';
 import { windowControls } from '../lib/api.js';
 import { LiveDot, LogoMark } from './ui.jsx';
 
@@ -8,6 +8,7 @@ export default function TitleBar({
   seasonLabel = '',
   sectionLabel = 'NBA GAME CENTER',
   onHome,
+  onOpenGameAlerts,
 }) {
   const [maximized, setMaximized] = useState(false);
   const controls = windowControls();
@@ -60,6 +61,12 @@ export default function TitleBar({
         )}
         <span className="titlebar-season">{seasonLabel || 'NBA'}</span>
       </div>
+
+      <button type="button" className="game-alerts-button" onClick={onOpenGameAlerts}
+        aria-label="Favorite teams and game alerts" title="Favorite teams and game alerts">
+        <Bell size={18} aria-hidden="true" />
+        <span>Game alerts</span>
+      </button>
 
       <div className="window-controls">
         <button
