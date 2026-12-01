@@ -111,13 +111,12 @@ The Android target is a Capacitor wrapper around the same React UI. It talks to 
 Requirements: JDK 21 and Android SDK platform 35 with build-tools 34.0.0. Add your signing key details to `android/keystore.properties` (ignored by git), then:
 
 ```bash
-npm run build
-npx cap copy android
+npm run mobile:sync
 cd android
 ./gradlew.bat assembleRelease --no-daemon
 ```
 
-The APK is written to `android/app/build/outputs/apk/release/app-release.apk`. This Windows release does not include a rebuilt Android package. Android will require enabling installs from your browser/file manager the first time. The app targets Android 7.0+ (API 23) and requests network access only.
+The APK is written to `android/app/build/outputs/apk/release/app-release.apk`. The signed Android APK is also available on the [FullCourt releases page](https://github.com/theclintoris/fullcourt/releases/latest). Android may ask you to allow installs from your browser or file manager the first time.
 
 ## Data
 

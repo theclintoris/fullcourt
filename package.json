@@ -16,7 +16,7 @@
     "portable": "npm run build && electron-builder --win portable",
     "dist": "npm run build && electron-builder --win nsis portable",
     "mobile:service": "node scripts/build-mobile-service.mjs",
-    "mobile:sync": "npm run build && npx cap copy android"
+    "mobile:sync": "npm run mobile:service && npm run build && npx cap sync android"
   },
   "devDependencies": {
     "@capacitor/android": "^7.6.10",
