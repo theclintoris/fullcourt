@@ -36,6 +36,26 @@ function clickableRowProps(onClick, label) {
   };
 }
 
+function BoxPlayerIdentity({ player }) {
+  return (
+    <div className="box-player-identity">
+      <span className="box-jersey">{player.jersey || '—'}</span>
+      <PlayerAvatar player={player} size={32} />
+      <span className="box-player-copy">
+        <span className="box-player-name">
+          {player.name}
+          {player.starter ? <span className="box-starter">S</span> : null}
+        </span>
+        <span className="box-player-meta">
+          {player.position || '—'}
+          {player.starter ? ' · Starter' : ''}
+        </span>
+      </span>
+      <ChevronRight className="box-row-chevron" size={15} />
+    </div>
+  );
+}
+
 function TraditionalTable({ players, context, analytics, onOpenPlayer }) {
   return (
     <>
@@ -71,19 +91,7 @@ function TraditionalTable({ players, context, analytics, onOpenPlayer }) {
                   {...clickableRowProps(() => onOpenPlayer(player.id), `Open ${player.name} profile`)}
                 >
                   <td className="box-player-cell">
-                    <span className="box-jersey">{player.jersey || '—'}</span>
-                    <PlayerAvatar player={player} size={32} />
-                    <span className="box-player-copy">
-                      <span className="box-player-name">
-                        {player.name}
-                        {player.starter ? <span className="box-starter">S</span> : null}
-                      </span>
-                      <span className="box-player-meta">
-                        {player.position || '—'}
-                        {player.starter ? ' · Starter' : ''}
-                      </span>
-                    </span>
-                    <ChevronRight className="box-row-chevron" size={15} />
+                    <BoxPlayerIdentity player={player} />
                   </td>
                   <td className="box-num">{formatDecimal(stats.min, 0)}</td>
                   <td className="box-num box-num--strong">{formatNumber(stats.pts)}</td>
@@ -149,7 +157,7 @@ function AdvancedTable({ players, context, analytics, onOpenPlayer }) {
   return (
     <>
       <div className="box-table-scroll">
-        <table className="box-table">
+        <table className="box-table box-table--advanced">
           <thead>
             <tr>
               <th className="box-player-col" scope="col">Player</th>
@@ -179,19 +187,7 @@ function AdvancedTable({ players, context, analytics, onOpenPlayer }) {
                   {...clickableRowProps(() => onOpenPlayer(player.id), `Open ${player.name} profile`)}
                 >
                   <td className="box-player-cell">
-                    <span className="box-jersey">{player.jersey || '—'}</span>
-                    <PlayerAvatar player={player} size={32} />
-                    <span className="box-player-copy">
-                      <span className="box-player-name">
-                        {player.name}
-                        {player.starter ? <span className="box-starter">S</span> : null}
-                      </span>
-                      <span className="box-player-meta">
-                        {player.position || '—'}
-                        {player.starter ? ' · Starter' : ''}
-                      </span>
-                    </span>
-                    <ChevronRight className="box-row-chevron" size={15} />
+                    <BoxPlayerIdentity player={player} />
                   </td>
                   <td className="box-num">{formatDecimal(player.stats.min, 0)}</td>
                   <td className="box-num">{formatPercent(advanced?.ts)}</td>

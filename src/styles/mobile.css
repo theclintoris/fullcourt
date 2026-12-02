@@ -39,6 +39,88 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.fullcourt-native .box-table-scroll {
+  --box-player-width: clamp(106px, 36vw, 156px);
+  --box-scrollbar-width: 6px;
+  max-height: min(54vh, 420px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  container-type: inline-size;
+  scroll-padding-left: var(--box-player-width);
+  scroll-snap-type: x proximity;
+}
+
+.fullcourt-native .box-table-scroll::-webkit-scrollbar {
+  width: var(--box-scrollbar-width);
+  height: var(--box-scrollbar-width);
+}
+.fullcourt-native .box-table-scroll::-webkit-scrollbar-thumb {
+  background: #465368;
+  border-radius: 6px;
+}
+.fullcourt-native .box-table-scroll::-webkit-scrollbar-corner { background: #141c27; }
+
+.fullcourt-native .box-table {
+  --box-stat-width: 54px;
+  min-width: calc(var(--box-player-width) + 14 * var(--box-stat-width));
+  table-layout: fixed;
+}
+
+@media (max-width: 500px) {
+  .fullcourt-native .box-table {
+    --box-visible-stats: 4;
+    --box-stat-width: calc((100cqw - var(--box-player-width) - var(--box-scrollbar-width)) / var(--box-visible-stats));
+  }
+}
+
+@media (max-width: 365px) {
+  .fullcourt-native .box-table { --box-visible-stats: 3; }
+}
+
+.fullcourt-native .box-table--advanced {
+  min-width: calc(var(--box-player-width) + 9 * var(--box-stat-width));
+}
+
+.fullcourt-native .box-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1c2635;
+  color: var(--text-soft);
+  font-size: 10px;
+}
+
+.fullcourt-native .box-table thead th:not(.box-player-col) { scroll-snap-align: start; }
+
+.fullcourt-native .box-table .box-player-col,
+.fullcourt-native .box-table .box-player-cell {
+  position: sticky;
+  left: 0;
+  width: var(--box-player-width);
+  min-width: 0;
+  padding-left: 9px !important;
+  border-right: 1px solid #354256;
+}
+
+.fullcourt-native .box-table thead .box-player-col { z-index: 3; }
+.fullcourt-native .box-table .box-player-cell { z-index: 1; }
+.fullcourt-native .box-table tbody tr { --box-row-bg: #141c27; }
+.fullcourt-native .box-table tbody tr:nth-child(even) { --box-row-bg: #19222f; }
+.fullcourt-native .box-table tbody .box-player-cell,
+.fullcourt-native .box-table tbody .box-num { background: var(--box-row-bg); }
+.fullcourt-native .box-table tfoot td { background: #1c2635; }
+
+.fullcourt-native .box-player-identity > :not(.box-player-copy) { display: none; }
+.fullcourt-native .box-player-name {
+  display: block;
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fullcourt-native .box-player-name .box-starter { display: none; }
+.fullcourt-native .box-table .box-num { font-size: 12px; }
+.fullcourt-native .box-table .box-num--strong { font-size: 16px; }
+
 .fullcourt-native .mobile-date-nav {
   display: flex;
 }
