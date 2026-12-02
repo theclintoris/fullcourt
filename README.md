@@ -8,12 +8,11 @@ Built with Electron, React, Vite, and Capacitor. Live game data comes from ESPN'
 
 ## Download
 
-Windows and Android builds are published on the [GitHub Releases page](https://github.com/theclintoris/fullcourt/releases/latest).
+Get the [Windows 1.6.0 builds](https://github.com/theclintoris/fullcourt/releases/tag/v1.6.0) or the [signed Android 1.6.1 APK](https://github.com/theclintoris/fullcourt/releases/download/v1.6.1/FullCourt-1.6.1-android.apk).
 
 - **`FullCourt-Portable-1.6.0.exe`** — single-file Windows build.
 - **`FullCourt-1.6.0-win-x64.zip`** — extract the folder and run `FullCourt.exe`.
 - **`FullCourt-Setup-1.6.0.exe`** — standard Windows installer.
-- **`FullCourt-1.6.0-android.apk`** — signed APK for direct installation.
 
 The Windows builds are unsigned, so Windows SmartScreen may show a warning on first launch. Choose **More info → Run anyway**, or run `Unblock-File` on the downloaded file. The League Pass button opens the official NBA site, where a subscription is needed to watch games.
 
@@ -125,7 +124,7 @@ cd android
 ./gradlew.bat assembleRelease --no-daemon
 ```
 
-The APK is written to `android/app/build/outputs/apk/release/app-release.apk`. The signed Android APK is also available on the [FullCourt releases page](https://github.com/theclintoris/fullcourt/releases/latest). Android may ask you to allow installs from your browser or file manager the first time.
+The APK is written to `android/app/build/outputs/apk/release/app-release.apk`. The signed Android APK is also available in the download section above. Android may ask you to allow installs from your browser or file manager the first time.
 
 ## Data
 
