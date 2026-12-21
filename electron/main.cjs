@@ -13,6 +13,7 @@ const {
 const {
   getTeamStats,
   getPlayerStats,
+  getDuoStats,
   getStandings,
   getCupStandings,
   getCupKnockout,
@@ -205,6 +206,11 @@ ipcMain.handle('nba:team-stats', async (event, payload = {}) => {
 ipcMain.handle('nba:player-stats', async (event, payload = {}) => {
   assertTrustedSender(event);
   return respond(() => getPlayerStats(payload.seasonYear));
+});
+
+ipcMain.handle('nba:duo-stats', async (event, payload = {}) => {
+  assertTrustedSender(event);
+  return respond(() => getDuoStats(payload.seasonYear));
 });
 
 ipcMain.handle('nba:standings', async (event, payload = {}) => {

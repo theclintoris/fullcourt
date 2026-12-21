@@ -3,6 +3,8 @@
 const cheerio = require('cheerio');
 const { ServiceError, getScoreboard, getGame } = require('./nba-service.cjs');
 const { parseCupStandings } = require('./cup-standings.cjs');
+const { parseTeamDuoStats } = require('./duo-stats.cjs');
+const duoTeams = require('./duo-teams.json');
 
 const BBR_ORIGIN = 'https://www.basketball-reference.com';
 let fallbackLeague = null;
@@ -104,7 +106,7 @@ function queuedFetchText(url) {
   return task;
 }
 
-async function cachedFetch(key, ttl, staleFor, loader) {
+async function cachedFetch(key, ttl, staleFor, loader, source = 'Basketball Reference') {
   const now = Date.now();
   const entry = cache.get(key);
 
@@ -126,7 +128,7 @@ async function cachedFetch(key, ttl, staleFor, loader) {
           data: entry.data,
           fetchedAt: entry.storedAt,
           stale: true,
-          warning: 'Showing the most recent Basketball Reference data we could load.',
+          warning: `Showing the most recent ${source} data we could load.`,
         };
       }
       throw error;
@@ -1018,11 +1020,42 @@ async function getCupKnockout(year) {
   return { data: boards, fetchedAt: Date.now(), stale: boards.some(({ incomplete }) => incomplete) };
 }
 
+async function getDuoStats(seasonYear) {
+  const year = normalizeSeasonYear(seasonYear);
+  const results = [];
+  // Keep request concurrency bounded when loading the full league.
+  for (let index = 0; index < duoTeams.length; index += 6) {
+    const batch = duoTeams.slice(index, index + 6);
+    results.push(...await Promise.allSettled(batch.map((team) =>
+      cachedFetch(`duo:${year}:${team.espnId}`, 3_600_000, 86_400_000, async () => {
+        const url = `https://www.espn.com/nba/team/stats/_/name/${team.logoCode}/season/${year}/seasontype/2`;
+        return parseTeamDuoStats(await fetchText(url, 0, 'ESPN'), year, team);
+      }, 'ESPN'),
+    )));
+  }
+  const available = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+  if (!available.length) {
+    throw new ServiceError('ESPN team stats are unavailable for this season. Try again later.', 'DUO_UNAVAILABLE');
+  }
+  const stale = available.some((result) => result.stale);
+  return {
+    data: {
+      teams: available.map(({ data }) => data),
+      missingTeams: duoTeams.filter((_, index) => results[index].status === 'rejected').map(({ name }) => name),
+      source: 'ESPN',
+    },
+    fetchedAt: Math.min(...available.map((result) => result.fetchedAt)),
+    stale,
+    warning: stale ? 'Some teams are using cached ESPN stats.' : null,
+  };
+}
+
 module.exports = {
   getCupStandings,
   getCupKnockout,
   getTeamStats,
   getPlayerStats,
+  getDuoStats,
   getStandings,
   getDailyLeaders,
   buildDailyLeaders,

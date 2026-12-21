@@ -64,9 +64,13 @@
 .game-alerts-note, .game-alerts-actions [role=status] { color: var(--text-muted); font-size: 12px; margin: 0; }
 .game-alerts-actions > p { flex: 1; }
 .game-alerts-actions button { padding: 8px 18px; background: var(--orange-wash); border: 1px solid var(--line-orange); border-radius: 7px; color: var(--orange-light); }
+.game-alerts-actions .game-alerts-skip { background: transparent; border-color: var(--line); color: var(--text-soft); }
+.game-alerts-actions button:disabled { opacity: 0.6; }
 
 @media (max-width: 480px) {
   .game-alerts-button span { display: none; }
   .game-alerts-dialog { padding: 14px; }
   .game-alerts-teams { grid-template-columns: 1fr; }
+  .game-alerts-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .game-alerts-actions > p:not(:empty) { flex: 0 0 100%; }
 }

@@ -114,6 +114,8 @@ function SortHeader({ column, sort, onSort }) {
   const Icon = active ? (direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
   return (
     <th
+      scope="col"
+      className={column === 'seed' || column === 'team' ? `standings-${column}-col` : undefined}
       aria-sort={active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'}
     >
       <button
@@ -165,11 +167,13 @@ function ConferenceTable({ conference, sort, onSort }) {
                 >
                   <td className="standings-seed">{seed}</td>
                   <td className="standings-team">
-                    <TeamLogo team={team} size={24} />
-                    <span>
-                      <strong>{team.displayName}</strong>
-                      <small>{team.abbreviation}</small>
-                    </span>
+                    <div className="standings-team-identity">
+                      <TeamLogo team={team} size={24} />
+                      <span>
+                        <strong>{team.displayName}</strong>
+                        <small>{team.abbreviation}</small>
+                      </span>
+                    </div>
                   </td>
                   <td>{team.wins}</td>
                   <td>{team.losses}</td>

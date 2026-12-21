@@ -1,3 +1,6 @@
+import { currentSeasonYear } from './season.js';
+import { ALL_TIME } from './stat-groups.js';
+
 export class ApiError extends Error {
   constructor(message, code = 'UNKNOWN', detail = '') {
     super(message);
@@ -70,6 +73,48 @@ export function fetchTeamStats(seasonYear) {
 
 export function fetchPlayerStats(seasonYear) {
   return unwrap(getBridge().playerStats(seasonYear));
+}
+
+const duoArchives = import.meta.glob('../data/duo-seasons/*.json', { import: 'default' });
+const archiveSeasons = Object.entries(duoArchives).map(([path, load]) => [
+  Number(path.match(/(\d{4})\.json$/)[1]), load,
+]);
+const lastArchiveYear = Math.max(...archiveSeasons.map(([year]) => year));
+
+function withSeason(teams, year) {
+  return teams.map((team) => [...team, year]);
+}
+
+export async function fetchDuoStats(seasonYear) {
+  if (seasonYear === ALL_TIME) {
+    const seasons = await Promise.all(archiveSeasons.map(async ([year, load]) => withSeason(await load(), year)));
+    return { data: { teams: seasons.flat(), source: 'Basketball Reference', through: lastArchiveYear }, meta: null };
+  }
+  const archived = duoArchives[`../data/duo-seasons/${seasonYear}.json`];
+  if (archived) {
+    return { data: { teams: withSeason(await archived(), seasonYear), source: 'Basketball Reference' }, meta: null };
+  }
+  const { data, meta } = await unwrap(getBridge().duoStats(seasonYear));
+  return { data: { ...data, teams: withSeason(data.teams, seasonYear) }, meta };
+}
+
+export async function fetchRecentGroupStats() {
+  const current = currentSeasonYear();
+  const teams = [];
+  const incomplete = [];
+  let stale = false;
+  // Load each season separately to keep the native ESPN requests bounded.
+  for (let year = lastArchiveYear + 1; year <= current; year += 1) {
+    try {
+      const { data, meta } = await fetchDuoStats(year);
+      teams.push(...data.teams);
+      if (data.missingTeams.length) incomplete.push(year);
+      stale ||= Boolean(meta?.stale);
+    } catch {
+      incomplete.push(year);
+    }
+  }
+  return { data: { teams, incomplete, stale }, meta: null };
 }
 
 export function fetchStandings(seasonYear) {

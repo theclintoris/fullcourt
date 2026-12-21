@@ -10,6 +10,7 @@ import {
 } from '../lib/format.js';
 import { DatePager, LeagueHeader, SourceNote } from './LeagueChrome.jsx';
 import { ErrorState, LoadingLabel, PlayerAvatar, Skeleton } from './ui.jsx';
+import { useOpenPlayer } from './PlayerProfile.jsx';
 
 const SUMMARY_CATEGORIES = [
   { id: 'pts', label: 'Points' },
@@ -55,6 +56,7 @@ function SummaryCard({ category, leader, onOpenGame }) {
 }
 
 function LeaderRow({ entry, category, onOpenGame }) {
+  const openPlayer = useOpenPlayer();
   const [imageFailed, setImageFailed] = useState(false);
   const line = entry.statLine || {};
   const detail =
@@ -65,8 +67,8 @@ function LeaderRow({ entry, category, onOpenGame }) {
     <button
       type="button"
       className="daily-leader-row"
-      onClick={() => onOpenGame?.(entry.gameId)}
-      title={`Open ${entry.teamAbbreviation} vs ${entry.opponentAbbreviation}`}
+      onClick={() => openPlayer({ name: entry.name, espnId: String(entry.id || entry.playerId || '') })}
+      title={`Open ${entry.name} profile`}
     >
       <span className="daily-rank">{String(entry.rank).padStart(2, '0')}</span>
       <span className="daily-player-face">

@@ -3,7 +3,9 @@ import {
   fetchCupKnockout,
   fetchCupStandings,
   fetchDailyLeaders,
+  fetchDuoStats,
   fetchPlayerStats,
+  fetchRecentGroupStats,
   fetchStandings,
   fetchTeamStats,
 } from '../lib/api.js';
@@ -99,6 +101,14 @@ export function useTeamStats(seasonYear) {
 
 export function usePlayerStats(seasonYear) {
   return useResource(() => fetchPlayerStats(seasonYear), [seasonYear]);
+}
+
+export function useDuoStats(seasonYear) {
+  return useResource(() => fetchDuoStats(seasonYear), [seasonYear]);
+}
+
+export function useRecentGroupStats(enabled) {
+  return useResource(() => enabled ? fetchRecentGroupStats() : { data: null, meta: null }, [enabled]);
 }
 
 export function useStandings(seasonYear) {

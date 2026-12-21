@@ -12,13 +12,16 @@ import StatsHub from './components/StatsHub.jsx';
 import TitleBar from './components/TitleBar.jsx';
 import TopNav from './components/TopNav.jsx';
 import { LoadingLabel } from './components/ui.jsx';
+import PlayerProfile, { PlayerProfileContext } from './components/PlayerProfile.jsx';
 import { useGame, useScoreboard } from './hooks/useNbaData.js';
 import { nbaTodayKey } from './lib/format.js';
 import { currentSeasonYear } from './lib/season.js';
 
 const ComparePlayers = lazy(() => import('./components/ComparePlayers.jsx'));
+const FAVORITES_SETUP_KEY = 'fullcourt.favoriteTeamsSetupComplete';
 const NbaCup = lazy(() => import('./components/NbaCup.jsx'));
 const NbaHistory = lazy(() => import('./components/NbaHistory.jsx'));
+const StatisticalOutliers = lazy(() => import('./components/StatisticalOutliers.jsx'));
 
 const SECTION_LABELS = {
   games: 'NBA GAME CENTER',
@@ -29,6 +32,7 @@ const SECTION_LABELS = {
   history: 'NBA HISTORY',
   records: 'RECORD BOOK',
   compare: 'COMPARE PLAYERS',
+  outliers: 'STATISTICAL OUTLIERS',
   era: 'ERA LAB',
 };
 
@@ -41,6 +45,7 @@ const PAGE_ARIA = {
   history: 'NBA history',
   records: 'NBA record book',
   compare: 'Compare NBA players',
+  outliers: 'NBA statistical outliers',
   era: 'NBA era comparison lab',
 };
 
@@ -51,8 +56,23 @@ export default function App() {
   const [leagueSeason, setLeagueSeason] = useState(() => currentSeasonYear());
   const [selectedGameId, setSelectedGameId] = useState(null);
   const [playerId, setPlayerId] = useState(null);
+  const [profilePlayer, setProfilePlayer] = useState(null);
   const [filter, setFilter] = useState('all');
-  const [showGameAlerts, setShowGameAlerts] = useState(false);
+  const [gameAlertsDialog, setGameAlertsDialog] = useState(null);
+
+  useEffect(() => {
+    const alerts = window.fullcourt?.gameAlerts;
+    if (!alerts || localStorage.getItem(FAVORITES_SETUP_KEY)) return undefined;
+    let active = true;
+    alerts.settings().then((settings) => {
+      if (!active) return;
+      if (settings.teams.length) localStorage.setItem(FAVORITES_SETUP_KEY, '1');
+      else setGameAlertsDialog((previous) => previous || { firstLaunch: true, initialSettings: settings });
+    }).catch((error) => console.warn('[FullCourt] Could not check favorite teams', error));
+    return () => { active = false; };
+  }, []);
+
+  const finishFavoritesSetup = () => localStorage.setItem(FAVORITES_SETUP_KEY, '1');
   const mainPanelRef = useRef(null);
 
   const {
@@ -179,6 +199,13 @@ export default function App() {
         </Suspense>
       );
     }
+    if (page === 'outliers') {
+      return (
+        <Suspense fallback={<LoadingLabel>Loading game performances…</LoadingLabel>}>
+          <StatisticalOutliers />
+        </Suspense>
+      );
+    }
     if (page === 'era') return <EraLab />;
     if (selectedGameId) {
       return (
@@ -193,7 +220,7 @@ export default function App() {
           error={gameError}
           onRefresh={refreshGame}
           onBack={handleBack}
-          onOpenPlayer={(id) => setPlayerId(String(id))}
+          onOpenPlayer={(id) => setProfilePlayer({ espnId: String(id) })}
         />
       );
     }
@@ -216,6 +243,7 @@ export default function App() {
   };
 
   return (
+    <PlayerProfileContext.Provider value={setProfilePlayer}>
     <div
       className={[
         'app-shell',
@@ -229,10 +257,19 @@ export default function App() {
         seasonLabel={seasonLabel}
         sectionLabel={SECTION_LABELS[page]}
         onHome={handleHome}
-        onOpenGameAlerts={() => setShowGameAlerts(true)}
+        onOpenGameAlerts={() => setGameAlertsDialog({})}
       />
       <TopNav page={page} onNavigate={handleNavigate} liveCount={liveCount} />
-      {showGameAlerts ? <GameAlerts onClose={() => setShowGameAlerts(false)} /> : null}
+      {gameAlertsDialog ? (
+        <GameAlerts
+          {...gameAlertsDialog}
+          onSave={finishFavoritesSetup}
+          onClose={() => {
+            finishFavoritesSetup();
+            setGameAlertsDialog(null);
+          }}
+        />
+      ) : null}
 
       <div className={`app-body ${page !== 'games' ? 'app-body--league' : ''}`}>
         {page === 'games' ? (
@@ -265,6 +302,9 @@ export default function App() {
           onOpenPlayer={(id) => setPlayerId(String(id))}
         />
       ) : null}
+      {profilePlayer ? <PlayerProfile key={profilePlayer.id || profilePlayer.espnId || profilePlayer.name}
+        player={profilePlayer} onBack={() => setProfilePlayer(null)} /> : null}
     </div>
+    </PlayerProfileContext.Provider>
   );
 }

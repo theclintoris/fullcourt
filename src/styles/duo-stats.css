@@ -1,0 +1,237 @@
+.duo-stats {
+  display: grid;
+  gap: 14px;
+}
+
+.duo-intro h2,
+.duo-result-heading h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+
+.duo-intro p,
+.duo-status p {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.duo-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 10px;
+}
+
+.duo-filters label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.duo-filters :is(input, select),
+.duo-team-filter summary {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+.duo-filters :is(input, select):focus,
+.duo-team-filter summary:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 1px;
+}
+
+.duo-team-filter summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.duo-team-options,
+.duo-status {
+  margin: 6px 0 0;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.duo-status {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.duo-status button {
+  margin-top: 8px;
+}
+
+.duo-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  gap: 5px 12px;
+  margin-top: 8px;
+}
+
+.duo-team-grid label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  font-size: 13px;
+}
+
+.duo-team-grid input {
+  accent-color: var(--orange);
+}
+
+.duo-result-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.duo-result-heading span {
+  color: var(--text-muted);
+  font: 500 12px var(--font-body);
+}
+
+.duo-results {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.duo-grid-heading,
+.duo-row {
+  display: grid;
+  grid-template-columns: 36px clamp(135px, 17%, 200px) minmax(0, 1fr) minmax(75px, auto);
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+
+.duo-grid-heading {
+  margin-bottom: -12px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.duo-grid-heading > :last-child,
+.duo-combined {
+  text-align: right;
+}
+
+.duo-row {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.duo-rank,
+.duo-combined {
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+}
+
+.duo-rank {
+  color: var(--text-dim);
+}
+
+.duo-combined {
+  color: var(--orange-light);
+}
+
+.duo-combined > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.duo-team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.duo-team .team-logo {
+  flex: none;
+}
+
+.duo-season {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.duo-players {
+  display: grid;
+  grid-template-columns: repeat(var(--group-size), minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+.duo-team,
+.duo-player {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.duo-player {
+  display: grid;
+  gap: 2px;
+}
+
+.duo-player > span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.duo-stats > .button {
+  justify-self: start;
+}
+
+@media (max-width: 800px) {
+  .duo-grid-heading {
+    display: none;
+  }
+
+  .duo-row {
+    grid-template-columns: 26px repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'rank team total' '. players players';
+    gap: 4px 8px;
+  }
+
+  .duo-rank { grid-area: rank; }
+  .duo-team { grid-area: team; }
+  .duo-players {
+    grid-area: players;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .duo-combined { grid-area: total; }
+
+  .duo-combined > span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    color: var(--text-muted);
+    font: 500 10px var(--font-body);
+  }
+}

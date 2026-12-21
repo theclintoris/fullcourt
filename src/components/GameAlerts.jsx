@@ -10,9 +10,9 @@ const LEAGUE_TEAMS = archive.teams.map((team) => ({
   logo: `https://a.espncdn.com/i/teamlogos/nba/500/${team.logoCode}.png`,
 }));
 
-export default function GameAlerts({ onClose }) {
+export default function GameAlerts({ firstLaunch = false, initialSettings = null, onSave, onClose }) {
   const dialog = useRef(null);
-  const [settings, setSettings] = useState(null);
+  const [settings, setSettings] = useState(initialSettings);
   const [query, setQuery] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -26,6 +26,7 @@ export default function GameAlerts({ onClose }) {
   }, []);
 
   useEffect(() => {
+    if (initialSettings) return undefined;
     let active = true;
     if (alerts) {
       alerts.settings().then((value) => {
@@ -37,7 +38,7 @@ export default function GameAlerts({ onClose }) {
       setMessage('Game alerts are available in the installed app.');
     }
     return () => { active = false; };
-  }, [alerts]);
+  }, [alerts, initialSettings]);
 
   const update = (changes) => {
     setSettings((previous) => ({ ...previous, ...changes }));
@@ -55,9 +56,14 @@ export default function GameAlerts({ onClose }) {
     try {
       const saved = await alerts.save(settings);
       setSettings(saved);
-      setMessage(saved.teams.length && (saved.tipOff || saved.closeGame) && !saved.allowed
-        ? 'Favorites saved. Allow FullCourt notifications in system settings to receive alerts.'
-        : 'Favorites and alerts saved.');
+      onSave?.();
+      if (saved.teams.length && (saved.tipOff || saved.closeGame) && !saved.allowed) {
+        setMessage('Favorites saved. Allow FullCourt notifications in system settings to receive alerts.');
+      } else if (firstLaunch) {
+        dialog.current.close();
+      } else {
+        setMessage('Favorites and alerts saved.');
+      }
     } catch {
       setMessage('Could not save your game alerts.');
     } finally {
@@ -66,14 +72,16 @@ export default function GameAlerts({ onClose }) {
   }
 
   return (
-    <dialog className="game-alerts-dialog" ref={dialog} aria-labelledby="game-alerts-heading" onClose={onClose}>
+    <dialog className="game-alerts-dialog" ref={dialog} aria-labelledby="game-alerts-heading" onClose={onClose}
+      onCancel={(event) => { if (saving) event.preventDefault(); }}>
       <div className="game-alerts-heading">
         <Bell size={20} aria-hidden="true" />
-        <h2 id="game-alerts-heading">Game alerts</h2>
+        <h2 id="game-alerts-heading">{firstLaunch ? 'Pick your favorite teams' : 'Game alerts'}</h2>
         <button type="button" aria-label="Close game alerts" disabled={saving} onClick={() => dialog.current.close()}><X size={20} /></button>
       </div>
       {settings ? (
         <form className="game-alerts-form" onSubmit={save}>
+          {firstLaunch ? <p className="game-alerts-note">Choose one or more teams. You can change your picks from the bell any time.</p> : null}
           <fieldset disabled={saving}>
             <legend>Favorite teams <span>{settings.teams.length} selected</span></legend>
             <label className="stats-search game-alerts-search">
@@ -101,7 +109,13 @@ export default function GameAlerts({ onClose }) {
             : 'Keep FullCourt running to receive alerts. You can minimize the window.'}</p>
           <div className="game-alerts-actions">
             <p role="status">{message}</p>
-            <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+            {firstLaunch ? (
+              <button type="button" className="game-alerts-skip" disabled={saving}
+                onClick={() => dialog.current.close()}>{message.startsWith('Favorites saved.') ? 'Done' : 'Skip for now'}</button>
+            ) : null}
+            <button type="submit" disabled={saving || (firstLaunch && !settings.teams.length)}>
+              {saving ? 'Saving…' : firstLaunch ? 'Save favorites' : 'Save'}
+            </button>
           </div>
         </form>
       ) : <p role="status">{message || 'Loading your favorites…'}</p>}

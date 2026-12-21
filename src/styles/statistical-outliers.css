@@ -1,0 +1,120 @@
+.outliers-controls,
+.outliers-selects,
+.outliers-results > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.outliers-controls,
+.outliers-results > header {
+  margin: 0 0 12px;
+  justify-content: space-between;
+}
+
+.outliers-selects label,
+.outlier-player,
+.outlier-stat {
+  display: grid;
+  gap: 3px;
+}
+
+.outliers-selects label,
+.outliers-results > header p,
+.outlier-player > span,
+.outlier-stat > span,
+.outliers-empty {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.outliers-selects select {
+  min-height: 38px;
+  padding: 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+.outliers-results > header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 25px;
+}
+
+.outliers-results > header h2 span {
+  color: var(--text-muted);
+  font: 500 13px var(--font-body);
+}
+
+.outliers-results > header p {
+  margin: 0;
+}
+
+.outliers-results ol {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.outlier-row {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.outlier-rank,
+.outlier-stat strong {
+  font-family: var(--font-display);
+  font-size: 23px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.outlier-rank {
+  color: var(--text-dim);
+}
+
+.outlier-player strong {
+  font-size: 15px;
+}
+
+.outlier-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.outlier-stat--game strong,
+.outlier-stat > .outlier-positive {
+  color: var(--orange-light);
+}
+
+@media (max-width: 650px) {
+  .outliers-selects {
+    width: 100%;
+  }
+
+  .outliers-selects label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .outlier-row {
+    grid-template-columns: 25px minmax(0, 1fr);
+  }
+
+  .outlier-numbers {
+    grid-column: 2;
+  }
+}

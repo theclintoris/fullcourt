@@ -2,6 +2,7 @@ import {
   BarChart3,
   BookOpen,
   FlaskConical,
+  ChartNoAxesCombined,
   ListOrdered,
   Radio,
   Trophy,
@@ -19,6 +20,7 @@ export const PAGE_ITEMS = [
   { id: 'history', label: 'NBA History', compactLabel: 'History', icon: BookOpen },
   { id: 'records', label: 'Records', icon: Trophy },
   { id: 'compare', label: 'Compare Players', compactLabel: 'Compare', icon: UsersRound },
+  { id: 'outliers', label: 'Statistical Outliers', compactLabel: 'Outliers', icon: ChartNoAxesCombined },
   { id: 'era', label: 'Era Lab', icon: FlaskConical },
 ];
 

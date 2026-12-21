@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { usePlayerStats, useTeamStats } from '../hooks/useLeagueData.js';
+import { useStandings } from '../hooks/useLeagueData.js';
+import { teamWinRates } from '../lib/team-win-rates.js';
 import { currentSeasonYear, seasonOptions } from '../lib/season.js';
 import { playerEraProfile } from '../lib/era.js';
 import {
@@ -18,6 +20,9 @@ import {
   formatPercent,
 } from '../lib/format.js';
 import { LeagueHeader, SeasonSelect, SourceNote } from './LeagueChrome.jsx';
+import GroupStats from './GroupStats.jsx';
+import { useOpenPlayer } from './PlayerProfile.jsx';
+import { ALL_TIME } from '../lib/stat-groups.js';
 import {
   ErrorState,
   LoadingLabel,
@@ -31,7 +36,12 @@ const SEASONS = seasonOptions(1950, currentSeasonYear());
 const STAT_MODES = [
   { id: 'teams', label: 'Team stats' },
   { id: 'players', label: 'Player explorer' },
+  { id: 'duos', label: 'Duo stats', size: 2, groupName: 'duos' },
+  { id: 'trios', label: 'Trios', size: 3, groupName: 'trios' },
+  { id: 'quads', label: 'Quads', size: 4, groupName: 'quads' },
+  { id: 'best-five', label: 'Best 5', size: 5, groupName: 'groups of five' },
 ];
+const ALL_TIME_OPTION = { value: ALL_TIME, label: 'All Time' };
 
 function cellNumber(value, digits = 1) {
   return formatDecimal(value, digits);
@@ -225,6 +235,8 @@ const PLAYER_COLUMNS = [
   { id: 'name', label: 'Player', defaultDirection: 'asc', accessor: (player) => player.name, format: (player) => player.name },
   { id: 'team', label: 'Team', defaultDirection: 'asc', accessor: (player) => player.team, format: (player) => player.team },
   { id: 'games', label: 'GP', accessor: (player) => player.games, format: (player) => formatNumber(player.games) },
+  { id: 'regularWinPct', label: 'Team W% Reg', accessor: (player) => player.regularWinPct, format: (player) => formatPercent(player.regularWinPct) },
+  { id: 'playoffWinPct', label: 'Team W% PO', accessor: (player) => player.playoffWinPct, format: (player) => formatPercent(player.playoffWinPct) },
   { id: 'mpg', label: 'MPG', accessor: (player) => player.mpg, format: (player) => cellNumber(player.mpg) },
   { id: 'pts', label: 'PPG', accessor: (player) => player.stats?.pts, format: (player) => cellNumber(player.stats?.pts) },
   { id: 'reb', label: 'RPG', accessor: (player) => player.stats?.reb, format: (player) => cellNumber(player.stats?.reb) },
@@ -365,6 +377,7 @@ function PlayerSeasonSheet({ player, era, seasonLabel, onClose }) {
 }
 
 function PlayerStatsView({ seasonYear }) {
+  const openProfile = useOpenPlayer();
   const { data, meta, loading, refreshing, error, refresh } = usePlayerStats(seasonYear);
   const [search, setSearch] = useState('');
   const [teamFilter, setTeamFilter] = useState('ALL');
@@ -374,7 +387,13 @@ function PlayerStatsView({ seasonYear }) {
   const [selected, setSelected] = useState(null);
   const [expanded, setExpanded] = useState(false);
 
-  const players = data?.players || [];
+  const { data: standings } = useStandings(seasonYear);
+  const players = useMemo(() => {
+    const teams = standings?.conferences?.flatMap((conference) => conference.teams) || [];
+    return (data?.players || []).map((player) => ({
+      ...player, ...teamWinRates(seasonYear, player.team, teams),
+    }));
+  }, [data, standings, seasonYear]);
   const teams = useMemo(
     () => [...new Set(players.map((player) => player.team))]
       .filter((team) => team && team !== 'TOT')
@@ -501,7 +520,9 @@ function PlayerStatsView({ seasonYear }) {
                   <tr
                     key={`${player.id}-${player.team}`}
                     className={selected?.id === player.id ? 'is-selected' : ''}
-                    onClick={() => openPlayer(player)}
+                    tabIndex={0}
+                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openProfile(player); } }}
+                    onClick={() => openProfile(player)}
                   >
                     <td className="stats-player-cell">
                       <PlayerAvatar player={player} size={27} />
@@ -549,21 +570,33 @@ function PlayerStatsView({ seasonYear }) {
 
 export default function StatsHub({ seasonYear, onSeasonChange }) {
   const [mode, setMode] = useState('teams');
+  const [allTime, setAllTime] = useState(false);
+  const activeGroup = STAT_MODES.find((option) => option.id === mode && option.size);
+  const groupSeason = allTime ? ALL_TIME : seasonYear;
+
+  function selectSeason(value) {
+    if (activeGroup) setAllTime(value === ALL_TIME);
+    if (value !== ALL_TIME) onSeasonChange(value);
+  }
 
   return (
     <div className="league-page stats-page">
       <LeagueHeader
         eyebrow="NBA · LEAGUE STATS"
         title="The numbers behind the league"
-        description="One ledger for every team and every player-season. Click any column header to sort; click again to reverse. Search the pool or open a player for the full statistical sheet."
-        actions={<SeasonSelect value={seasonYear} onChange={onSeasonChange} options={SEASONS} />}
+        description="Browse team stats, explore player seasons, and rank groups of teammates."
+        actions={<SeasonSelect value={activeGroup ? groupSeason : seasonYear}
+          onChange={selectSeason} options={SEASONS} extraOption={activeGroup ? ALL_TIME_OPTION : undefined} />}
       />
       <div className="stats-mode-row">
         <SegmentedControl options={STAT_MODES} value={mode} onChange={setMode} ariaLabel="Stats view" />
         <span className="stats-source-badge"><BarChart3 size={13} /> Basketball Reference + ESPN</span>
       </div>
       <div className="stats-mode-content">
-        {mode === 'teams' ? <TeamStatsView seasonYear={seasonYear} /> : <PlayerStatsView seasonYear={seasonYear} />}
+        {mode === 'teams' ? <TeamStatsView seasonYear={seasonYear} /> : null}
+        {mode === 'players' ? <PlayerStatsView seasonYear={seasonYear} /> : null}
+        {activeGroup ? <GroupStats key={groupSeason} seasonYear={groupSeason} size={activeGroup.size}
+          groupName={activeGroup.groupName} /> : null}
       </div>
     </div>
   );

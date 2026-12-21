@@ -12,6 +12,11 @@
   border-bottom: 1px solid var(--line);
 }
 
+.stats-mode-row .segmented {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 .stats-source-badge {
   display: inline-flex;
   align-items: center;
@@ -788,13 +793,16 @@
 }
 
 .standings-team {
-  display: flex;
   min-width: 158px;
+}
+
+.standings-team-identity {
+  display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.standings-team > span {
+.standings-team-identity > span:last-child {
   display: flex;
   min-width: 0;
   flex-direction: column;

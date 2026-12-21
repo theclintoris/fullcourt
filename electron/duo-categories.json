@@ -1,0 +1,14 @@
+[
+  ["pts", "Points", "avgPoints"],
+  ["trb", "Rebounds", "avgRebounds"],
+  ["ast", "Assists", "avgAssists"],
+  ["stl", "Steals", "avgSteals"],
+  ["blk", "Blocks", "avgBlocks"],
+  ["x3p", "Three-pointers made", "avgThreePointFieldGoalsMade"],
+  ["fg", "Field goals made", "avgFieldGoalsMade"],
+  ["ft", "Free throws made", "avgFreeThrowsMade"],
+  ["tov", "Turnovers", "avgTurnovers"],
+  ["orb", "Offensive rebounds", "avgOffensiveRebounds"],
+  ["drb", "Defensive rebounds", "avgDefensiveRebounds"],
+  ["pf", "Personal fouls", "avgFouls"]
+]

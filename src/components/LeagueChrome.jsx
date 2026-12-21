@@ -15,17 +15,21 @@ export function LeagueHeader({ eyebrow, title, description, actions, children })
   );
 }
 
-export function SeasonSelect({ value, onChange, options, disabled = false, label = 'Season' }) {
+export function SeasonSelect({ value, onChange, options, extraOption, disabled = false, label = 'Season' }) {
   return (
     <label className={`season-select ${disabled ? 'season-select--disabled' : ''}`}>
       <CalendarDays size={15} aria-hidden="true" />
       <span className="season-select-label">{label}</span>
       <select
         value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
+        onChange={(event) => {
+          const selected = event.target.value;
+          onChange(selected === extraOption?.value ? selected : Number(selected));
+        }}
         disabled={disabled}
         aria-label="Select NBA season"
       >
+        {extraOption ? <option value={extraOption.value}>{extraOption.label}</option> : null}
         {options.map((year) => (
           <option value={year} key={year}>
             {seasonLabelFor(year)}

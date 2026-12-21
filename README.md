@@ -29,7 +29,7 @@ The Windows builds are unsigned, so Windows SmartScreen may show a warning on fi
 
 ### Favorite teams and game alerts
 
-Open **Game alerts** from the bell in the title bar, select as many teams as you follow, and choose either alert type. FullCourt can notify you when a favorite team's game begins and the first time the margin is five points or fewer in the last five minutes of regulation or in overtime.
+On first launch, FullCourt asks you to pick one or more favorite teams. You can skip setup and choose teams later under **Game alerts** using the bell in the title bar. FullCourt can notify you when a favorite team's game begins and the first time the margin is five points or fewer in the last five minutes of regulation or in overtime.
 
 - **Windows** — keep FullCourt running to receive alerts. The app can be minimized.
 - **Android** — allow FullCourt notifications and open the app before tip-off. Android can limit how long background updates run. If it stops the updates, reopen FullCourt.
@@ -138,6 +138,7 @@ Live game data:
 Historical team/player tables and league context:
 
 - `basketball-reference.com` season and player tables, fetched on demand by the Electron main process
+- Duo, trio, quad, and best-five rankings use [ESPN team player stats](https://www.espn.com/nba/team/stats/_/name/lal) for newer seasons and a bundled archive of team stints from 1949–50 through 2025–26. All Time compares team seasons and displays the season for each group. Per-game rankings add the players' individual averages for the selected team. Rebuild the archive from the Basketball Reference CSV extract with [the duo stats build script](scripts/build-duo-seasons.py).
 
 Record book:
 
@@ -148,6 +149,7 @@ Record book:
 - offline player profiles through 16 November 2026, with completed playoff runs through 2025–26. The archive combines [Basketball Reference-derived historical box scores](https://www.kaggle.com/datasets/gonzalogigena/nba-all-time-stats), [season totals and advanced stats](https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats), [recent game logs](https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores), and ESPN box scores. See [the player records build script](scripts/build-player-records.py).
 - NBA History uses the [official NBA Guide](https://cdn.nba.com/manage/2026/10/2026-27-NBA-Guide_v2.pdf) and the season totals archive. [History build script](scripts/build-nba-history.py)
 - NBA Cup standings and knockout games come from ESPN. Cup results and honors come from the [NBA Cup winners archive](https://www.nba.com/news/history-emirates-nba-cup-winners-index).
+- Statistical Outliers uses the same game logs and season totals as the player record book. The dated offline snapshot ranks games by their raw stat or by the difference from the player's season or career average for that game type. [Outliers build script](scripts/build-statistical-outliers.py)
 
 The renderer has no network access. HTML runs behind a strict CSP, `connect-src` is disabled, and all live requests pass through context-isolated preload IPC. Responses are cached in the main process with stale-cache fallback when a feed is unavailable. Basketball Reference rate limits are respected with a serial request queue. On Android, the same service bundle runs inside the app and routes requests through Capacitor's native HTTP bridge; no browser CORS permission is used.
 

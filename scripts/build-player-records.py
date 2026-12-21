@@ -286,7 +286,7 @@ def add_game(player, year, date, team, opponent, stats, playoff):
         player.game.consider(stats, (date, team, opponent), 'game')
 
 
-def historical_games(directory, players):
+def historical_games(directory, players, on_game=add_game):
     with ZipFile(directory / 'historical.zip') as archive:
         with archive.open('schedule.csv') as source:
             schedule = {row['Game Reference']: row for row in csv.DictReader(io.TextIOWrapper(source, encoding='utf8'))
@@ -321,7 +321,7 @@ def historical_games(directory, players):
                     stats = extract_counts(row, 1)
                     player = players.setdefault(ref, Player(row['Player Name']))
                     opponent = game['Visitor'] if team == game['Home'] else game['Home']
-                    add_game(player, year, date, team, opponent, stats, playoff)
+                    on_game(player, year, date, team, opponent, stats, playoff)
 
 
 def resolver(players):
@@ -350,7 +350,7 @@ def player_active(player, year):
     return any(season in player.seasons for season in (year, year - 1, year - 2))
 
 
-def modern_games(directory, players, completed):
+def modern_games(directory, players, completed, on_game=add_game, recent_boxscores=None):
     resolve = resolver(players)
     identities = {}
     through = ''
@@ -379,13 +379,22 @@ def modern_games(directory, players, completed):
         player = identities[person]
         team, opponent = row['playerteamName'], row['opponentteamName']
         stats = extract_counts(row, 3)
-        add_game(player, year, date, team, opponent, stats, playoff)
+        on_game(player, year, date, team, opponent, stats, playoff)
         if year > completed:
             player.seasons.setdefault(year, Totals()).add({**stats, 'min': number(row['numMinutes'])}, team)
         through = max(through, date)
 
-    for game_id, date in ESPN_GAMES.items():
-        with (directory / f'espn-{game_id}.json').open(encoding='utf8') as source:
+    extra_games = [
+        (directory / f'espn-{game_id}.json', 2025, date, False)
+        for game_id, date in ESPN_GAMES.items()
+    ]
+    if recent_boxscores:
+        extra_games.extend(
+            (path, completed + 1, path.name[:10], False)
+            for path in sorted(recent_boxscores.glob('*.json')) if path.name[:10] > through
+        )
+    for path, year, date, playoff in extra_games:
+        with path.open(encoding='utf8') as source:
             box = json.load(source)['boxscore']['players']
         for team, opponent in (box, box[::-1]):
             group = team['statistics'][0]
@@ -402,9 +411,12 @@ def modern_games(directory, players, completed):
                 row['reboundsTotal'] = row['rebounds']
                 row['foulsPersonal'] = row['fouls']
                 name = athlete['athlete']['displayName']
-                player = resolve(name, 2025, fallback=f"espn{athlete['athlete']['id']}")
-                add_game(player, 2025, date, team['team']['abbreviation'], opponent['team']['abbreviation'],
-                         extract_counts(row, 3), False)
+                player = resolve(name, year, fallback=f"espn{athlete['athlete']['id']}")
+                stats = extract_counts(row, 3)
+                on_game(player, year, date, team['team']['abbreviation'], opponent['team']['abbreviation'], stats, playoff)
+                if year > completed:
+                    player.seasons.setdefault(year, Totals()).add(stats, team['team']['abbreviation'])
+        through = max(through, date)
     return through
 
 

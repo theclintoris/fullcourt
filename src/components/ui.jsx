@@ -5,6 +5,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { teamAccent, teamInitials } from '../lib/format.js';
+import fullcourtIcon from '../assets/fullcourt-icon.png';
 
 export function LogoMark({ size = 27 }) {
   return (
@@ -13,14 +14,7 @@ export function LogoMark({ size = 27 }) {
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 32 32" fill="none">
-        <rect width="32" height="32" rx="9" fill="#f2732c" />
-        <path d="M5.5 5.5v21M26.5 5.5v21" stroke="#0a0c11" strokeWidth="1.4" opacity=".7" />
-        <path d="M16 4v24" stroke="#0a0c11" strokeWidth="1.2" opacity=".55" />
-        <circle cx="16" cy="16" r="5.2" stroke="#0a0c11" strokeWidth="1.6" />
-        <path d="M16 4v5.2M16 22.8V28" stroke="#0a0c11" strokeWidth="1.1" opacity=".5" />
-        <circle cx="16" cy="16" r="1.35" fill="#0a0c11" />
-      </svg>
+      <img src={fullcourtIcon} alt="" width={size} height={size} draggable="false" />
     </span>
   );
 }
