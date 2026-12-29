@@ -122,7 +122,8 @@ function SortHeader({ column, sort, onSort }) {
         type="button"
         className={`stat-sort standings-sort${active ? ' stat-sort--active' : ''}`}
         onClick={() => onSort(column)}
-        title={`Sort by ${definition.title}`}
+        data-stat-tip={column}
+        aria-label={`Sort by ${definition.title}`}
       >
         {definition.label}
         <Icon size={10} strokeWidth={2.2} />

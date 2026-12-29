@@ -90,17 +90,18 @@ function cellNumber(value, digits = 1) {
 }
 
 function SortHeader({ column, sort, onSort }) {
-  if (!column.accessor) return <th>{column.label}</th>;
+  if (!column.accessor) return <th data-stat-tip={column.id}>{column.label}</th>;
   const active = sort.key === column.id;
   const ascending = active && sort.direction === 'asc';
   const Icon = active ? (ascending ? ArrowUp : ArrowDown) : ArrowUpDown;
+  const tipKey = /\/(36|100)$/.test(column.label) ? column.label : column.id;
   return (
     <th aria-sort={active ? (ascending ? 'ascending' : 'descending') : 'none'}>
       <button
         type="button"
         className={`stat-sort ${active ? 'stat-sort--active' : ''}`}
         onClick={() => onSort(column.id)}
-        title={`Sort by ${column.label}${active ? ` (${sort.direction === 'asc' ? 'ascending' : 'descending'})` : ''}`}
+        data-stat-tip={tipKey}
         aria-label={`Sort by ${column.label}`}
       >
         {column.label}

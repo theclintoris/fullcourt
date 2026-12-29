@@ -9,6 +9,7 @@ import RecordsBook from './components/RecordsBook.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Standings from './components/Standings.jsx';
 import StatsHub from './components/StatsHub.jsx';
+import StatTooltip from './components/StatTooltip.jsx';
 import TitleBar from './components/TitleBar.jsx';
 import TopNav from './components/TopNav.jsx';
 import { LoadingLabel } from './components/ui.jsx';
@@ -324,6 +325,7 @@ export default function App() {
       ) : null}
       {profilePlayer ? <PlayerProfile key={profilePlayer.id || profilePlayer.espnId || profilePlayer.name}
         player={profilePlayer} onBack={() => setProfilePlayer(null)} /> : null}
+      <StatTooltip />
     </div>
     </PlayerProfileContext.Provider>
   );

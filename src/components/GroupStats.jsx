@@ -669,7 +669,7 @@ export default function GroupStats({ seasonYear, size, groupName }) {
 
       <div className="duo-result-heading" aria-live="polite">
         <h3>
-          {activeCategory.label} <span>· {isSubPeriod ? `${activePeriodLabel} · ` : ''}{measureLabel.toLowerCase()}</span>
+          <span data-stat-tip={activeCategory.id}>{activeCategory.label}</span> <span>· {isSubPeriod ? `${activePeriodLabel} · ` : ''}{measureLabel.toLowerCase()}</span>
         </h3>
         {allGroups.length ? (
           <span>
