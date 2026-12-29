@@ -66,6 +66,9 @@ export const PLAYER_FILTER_DEFS = [
   { id: 'minTpPct', label: 'Min 3P%', group: 'Shooting', op: '>=', step: '1', min: '0', max: '100', placeholder: '0', suffix: '%', get: (p) => p.stats?.tpPct },
   { id: 'minFtPct', label: 'Min FT%', group: 'Shooting', op: '>=', step: '1', min: '0', max: '100', placeholder: '0', suffix: '%', get: (p) => p.stats?.ftPct },
   { id: 'minTpa', label: 'Min 3PA', group: 'Shooting', op: '>=', step: '0.5', min: '0', placeholder: '0', get: (p) => p.stats?.tpa },
+  { id: 'minEfgPct', label: 'Min eFG%', group: 'Shooting', op: '>=', step: '0.5', min: '0', max: '100', placeholder: '0', suffix: '%', get: (p) => p.extras?.efgPct ?? p.stats?.efgPct },
+  { id: 'minStocks', label: 'Min Stocks', group: 'Per game', op: '>=', step: '0.1', min: '0', placeholder: '0', get: (p) => (p.stats?.stl != null && p.stats?.blk != null ? p.stats.stl + p.stats.blk : null) },
+  { id: 'minAstTo', label: 'Min AST/TO', group: 'Advanced', op: '>=', step: '0.1', min: '0', placeholder: '0', get: (p) => (p.extras?.astToRatio ?? (p.stats?.tov > 0 && p.stats?.ast != null ? p.stats.ast / p.stats.tov : null)) },
 
   { id: 'minTsPct', label: 'Min TS%', group: 'Advanced', op: '>=', step: '0.5', min: '0', max: '100', placeholder: '0', suffix: '%', get: (p) => p.advanced?.tsPct ?? p.stats?.tsPct },
   { id: 'minUsgPct', label: 'Min USG%', group: 'Advanced', op: '>=', step: '0.5', min: '0', max: '100', placeholder: '0', suffix: '%', get: (p) => p.advanced?.usgPct },
@@ -100,6 +103,7 @@ export function buildFilterPresets(players = []) {
     { id: 'efficient', label: '60+ TS%', values: { minTsPct: '60' } },
     { id: 'fantasy', label: '40+ FPTS', values: { minFpts: '40' } },
     { id: 'gamescore', label: '20+ GmSc', values: { minGmSc: '20' } },
+    { id: 'threeAndD', label: '3&D (38% / 1.8 STK)', values: { minTpPct: '38', minTpa: '3', minStocks: '1.8' } },
     { id: 'club504090', label: '50 / 40 / 90', values: { minFgPct: '50', minTpPct: '40', minFtPct: '90' } },
   ];
 }

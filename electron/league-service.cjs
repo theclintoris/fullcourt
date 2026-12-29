@@ -587,6 +587,15 @@ function parseEspnPlayerStats(byAthletePages, bundle, reboundSplits = null) {
       const dreb = split?.dreb ?? null;
       const gamesStarted = split?.gamesStarted ?? null;
 
+      if (per100 && per100Estimated && mpg > 0 && pace > 0) {
+        const poss = pace * (mpg / 48);
+        if (poss > 0) {
+          const factor = 100 / poss;
+          per100.oreb = oreb === null ? null : round(oreb * factor, 1);
+          per100.dreb = dreb === null ? null : round(dreb * factor, 1);
+        }
+      }
+
       players.push({
         id: athleteId,
         name: cleanName(athlete.displayName || athlete.shortName || ''),

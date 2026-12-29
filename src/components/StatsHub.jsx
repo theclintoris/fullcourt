@@ -5,12 +5,20 @@ import {
   ArrowUpDown,
   BarChart3,
   ChevronDown,
+  Download,
   RotateCcw,
   Search,
   SlidersHorizontal,
   Target,
   X,
 } from 'lucide-react';
+import {
+  PLAYER_STAT_MODES,
+  buildPlayerCsv,
+  getPlayerExtras,
+  getScaledPlayerLine,
+  summarizeCohort,
+} from '../lib/player-views.js';
 import {
   EMPTY_PLAYER_FILTERS,
   FILTER_GROUPS,
@@ -248,7 +256,7 @@ function TeamStatsView({ seasonYear }) {
   );
 }
 
-const PLAYER_COLUMNS = [
+const BASE_PLAYER_COLUMNS = [
   { id: 'name', label: 'Player', defaultDirection: 'asc', accessor: (player) => player.name, format: (player) => player.name },
   { id: 'team', label: 'Team', defaultDirection: 'asc', accessor: (player) => player.team, format: (player) => player.team },
   { id: 'games', label: 'GP', accessor: (player) => player.games, format: (player) => formatNumber(player.games) },
@@ -262,25 +270,112 @@ const PLAYER_COLUMNS = [
       ? `${player.playedWins}-${player.playedLosses} in games played`
       : undefined),
   },
-  { id: 'mpg', label: 'MPG', accessor: (player) => player.mpg, format: (player) => cellNumber(player.mpg) },
-  { id: 'pts', label: 'PPG', accessor: (player) => player.stats?.pts, format: (player) => cellNumber(player.stats?.pts) },
-  { id: 'reb', label: 'RPG', accessor: (player) => player.stats?.reb, format: (player) => cellNumber(player.stats?.reb) },
-  { id: 'ast', label: 'APG', accessor: (player) => player.stats?.ast, format: (player) => cellNumber(player.stats?.ast) },
-  { id: 'stl', label: 'SPG', accessor: (player) => player.stats?.stl, format: (player) => cellNumber(player.stats?.stl) },
-  { id: 'blk', label: 'BPG', accessor: (player) => player.stats?.blk, format: (player) => cellNumber(player.stats?.blk) },
-  { id: 'tov', label: 'TOV', accessor: (player) => player.stats?.tov, format: (player) => cellNumber(player.stats?.tov) },
-  { id: 'fgPct', label: 'FG%', accessor: (player) => player.stats?.fgPct, format: (player) => formatPercent(player.stats?.fgPct) },
-  { id: 'tpPct', label: '3P%', accessor: (player) => player.stats?.tpPct, format: (player) => formatPercent(player.stats?.tpPct) },
-  { id: 'ftPct', label: 'FT%', accessor: (player) => player.stats?.ftPct, format: (player) => formatPercent(player.stats?.ftPct) },
-  { id: 'tsPct', label: 'TS%', accessor: (player) => player.advanced?.tsPct, format: (player) => formatPercent(player.advanced?.tsPct) },
-  { id: 'usgPct', label: 'USG%', accessor: (player) => player.advanced?.usgPct, format: (player) => formatPercent(player.advanced?.usgPct) },
-  { id: 'fantasyScore', label: 'FPTS', accessor: (player) => player.fantasyScore, format: (player) => cellNumber(player.fantasyScore) },
-  { id: 'gameScore', label: 'GmSc', accessor: (player) => player.gameScore, format: (player) => cellNumber(player.gameScore) },
-  { id: 'per', label: 'PER', accessor: (player) => player.advanced?.per, format: (player) => cellNumber(player.advanced?.per) },
-  { id: 'ws', label: 'WS', accessor: (player) => player.advanced?.ws, format: (player) => cellNumber(player.advanced?.ws) },
-  { id: 'bpm', label: 'BPM', accessor: (player) => player.advanced?.bpm, format: (player) => cellNumber(player.advanced?.bpm) },
-  { id: 'vorp', label: 'VORP', accessor: (player) => player.advanced?.vorp, format: (player) => cellNumber(player.advanced?.vorp) },
 ];
+
+function playerColumnsForMode(mode) {
+  const scaledCol = (id, label, digits = 1) => ({
+    id,
+    label,
+    accessor: (player) => player.scaled?.[id],
+    format: (player) => (digits === 0 ? formatNumber(player.scaled?.[id]) : cellNumber(player.scaled?.[id], digits)),
+  });
+
+  if (mode === 'totals') {
+    return [
+      ...BASE_PLAYER_COLUMNS,
+      scaledCol('min', 'MIN', 0),
+      scaledCol('pts', 'PTS', 0),
+      scaledCol('reb', 'REB', 0),
+      scaledCol('oreb', 'ORB', 0),
+      scaledCol('dreb', 'DRB', 0),
+      scaledCol('ast', 'AST', 0),
+      scaledCol('stl', 'STL', 0),
+      scaledCol('blk', 'BLK', 0),
+      scaledCol('tov', 'TOV', 0),
+      scaledCol('pf', 'PF', 0),
+      scaledCol('fgm', 'FGM', 0),
+      scaledCol('fga', 'FGA', 0),
+      scaledCol('tpm', '3PM', 0),
+      scaledCol('tpa', '3PA', 0),
+      scaledCol('ftm', 'FTM', 0),
+      scaledCol('fta', 'FTA', 0),
+      scaledCol('fpts', 'FPTS', 0),
+      { id: 'ws', label: 'WS', accessor: (player) => player.advanced?.ws, format: (player) => cellNumber(player.advanced?.ws) },
+      { id: 'vorp', label: 'VORP', accessor: (player) => player.advanced?.vorp, format: (player) => cellNumber(player.advanced?.vorp) },
+    ];
+  }
+
+  if (mode === 'per36' || mode === 'per100') {
+    const tag = mode === 'per36' ? '/36' : '/100';
+    return [
+      ...BASE_PLAYER_COLUMNS,
+      { id: 'mpg', label: 'MPG', accessor: (player) => player.mpg, format: (player) => cellNumber(player.mpg) },
+      scaledCol('pts', `PTS${tag}`),
+      scaledCol('reb', `REB${tag}`),
+      scaledCol('oreb', `ORB${tag}`),
+      scaledCol('dreb', `DRB${tag}`),
+      scaledCol('ast', `AST${tag}`),
+      scaledCol('stl', `STL${tag}`),
+      scaledCol('blk', `BLK${tag}`),
+      scaledCol('tov', `TOV${tag}`),
+      scaledCol('fgm', `FGM${tag}`),
+      scaledCol('fga', `FGA${tag}`),
+      scaledCol('tpm', `3PM${tag}`),
+      scaledCol('tpa', `3PA${tag}`),
+      scaledCol('ftm', `FTM${tag}`),
+      scaledCol('fta', `FTA${tag}`),
+      scaledCol('fpts', `FPTS${tag}`),
+      scaledCol('gmSc', `GmSc${tag}`),
+    ];
+  }
+
+  if (mode === 'advanced') {
+    return [
+      ...BASE_PLAYER_COLUMNS,
+      { id: 'mpg', label: 'MPG', accessor: (player) => player.mpg, format: (player) => cellNumber(player.mpg) },
+      { id: 'tsPct', label: 'TS%', accessor: (player) => player.extras?.tsPct, format: (player) => formatPercent(player.extras?.tsPct) },
+      { id: 'efgPct', label: 'eFG%', accessor: (player) => player.extras?.efgPct, format: (player) => formatPercent(player.extras?.efgPct) },
+      { id: 'threePtAr', label: '3PAr', accessor: (player) => player.extras?.threePtAr, format: (player) => formatPercent(player.extras?.threePtAr) },
+      { id: 'ftr', label: 'FTr', accessor: (player) => player.extras?.ftr, format: (player) => formatPercent(player.extras?.ftr) },
+      { id: 'usgPct', label: 'USG%', accessor: (player) => player.advanced?.usgPct, format: (player) => formatPercent(player.advanced?.usgPct) },
+      { id: 'astToRatio', label: 'AST/TO', accessor: (player) => player.extras?.astToRatio, format: (player) => cellNumber(player.extras?.astToRatio, 2) },
+      { id: 'stocks', label: 'STK', accessor: (player) => player.extras?.stocks, format: (player) => cellNumber(player.extras?.stocks) },
+      { id: 'ptsPerShot', label: 'PTS/FGA', accessor: (player) => player.extras?.ptsPerShot, format: (player) => cellNumber(player.extras?.ptsPerShot, 2) },
+      { id: 'fantasyScore', label: 'FPTS', accessor: (player) => player.fantasyScore, format: (player) => cellNumber(player.fantasyScore) },
+      { id: 'fptsPerMin', label: 'FPTS/M', accessor: (player) => player.extras?.fptsPerMin, format: (player) => cellNumber(player.extras?.fptsPerMin, 2) },
+      { id: 'gameScore', label: 'GmSc', accessor: (player) => player.gameScore, format: (player) => cellNumber(player.gameScore) },
+      { id: 'per', label: 'PER', accessor: (player) => player.advanced?.per, format: (player) => cellNumber(player.advanced?.per) },
+      { id: 'ows', label: 'OWS', accessor: (player) => player.advanced?.ows, format: (player) => cellNumber(player.advanced?.ows) },
+      { id: 'dws', label: 'DWS', accessor: (player) => player.advanced?.dws, format: (player) => cellNumber(player.advanced?.dws) },
+      { id: 'ws', label: 'WS', accessor: (player) => player.advanced?.ws, format: (player) => cellNumber(player.advanced?.ws) },
+      { id: 'ws48', label: 'WS/48', accessor: (player) => player.advanced?.ws48, format: (player) => cellNumber(player.advanced?.ws48, 3) },
+      { id: 'bpm', label: 'BPM', accessor: (player) => player.advanced?.bpm, format: (player) => cellNumber(player.advanced?.bpm) },
+      { id: 'vorp', label: 'VORP', accessor: (player) => player.advanced?.vorp, format: (player) => cellNumber(player.advanced?.vorp) },
+    ];
+  }
+
+  return [
+    ...BASE_PLAYER_COLUMNS,
+    { id: 'mpg', label: 'MPG', accessor: (player) => player.mpg, format: (player) => cellNumber(player.mpg) },
+    { id: 'pts', label: 'PPG', accessor: (player) => player.stats?.pts, format: (player) => cellNumber(player.stats?.pts) },
+    { id: 'reb', label: 'RPG', accessor: (player) => player.stats?.reb, format: (player) => cellNumber(player.stats?.reb) },
+    { id: 'ast', label: 'APG', accessor: (player) => player.stats?.ast, format: (player) => cellNumber(player.stats?.ast) },
+    { id: 'stl', label: 'SPG', accessor: (player) => player.stats?.stl, format: (player) => cellNumber(player.stats?.stl) },
+    { id: 'blk', label: 'BPG', accessor: (player) => player.stats?.blk, format: (player) => cellNumber(player.stats?.blk) },
+    { id: 'tov', label: 'TOV', accessor: (player) => player.stats?.tov, format: (player) => cellNumber(player.stats?.tov) },
+    { id: 'fgPct', label: 'FG%', accessor: (player) => player.stats?.fgPct, format: (player) => formatPercent(player.stats?.fgPct) },
+    { id: 'tpPct', label: '3P%', accessor: (player) => player.stats?.tpPct, format: (player) => formatPercent(player.stats?.tpPct) },
+    { id: 'ftPct', label: 'FT%', accessor: (player) => player.stats?.ftPct, format: (player) => formatPercent(player.stats?.ftPct) },
+    { id: 'tsPct', label: 'TS%', accessor: (player) => player.advanced?.tsPct, format: (player) => formatPercent(player.advanced?.tsPct) },
+    { id: 'usgPct', label: 'USG%', accessor: (player) => player.advanced?.usgPct, format: (player) => formatPercent(player.advanced?.usgPct) },
+    { id: 'fantasyScore', label: 'FPTS', accessor: (player) => player.fantasyScore, format: (player) => cellNumber(player.fantasyScore) },
+    { id: 'gameScore', label: 'GmSc', accessor: (player) => player.gameScore, format: (player) => cellNumber(player.gameScore) },
+    { id: 'per', label: 'PER', accessor: (player) => player.advanced?.per, format: (player) => cellNumber(player.advanced?.per) },
+    { id: 'ws', label: 'WS', accessor: (player) => player.advanced?.ws, format: (player) => cellNumber(player.advanced?.ws) },
+    { id: 'bpm', label: 'BPM', accessor: (player) => player.advanced?.bpm, format: (player) => cellNumber(player.advanced?.bpm) },
+    { id: 'vorp', label: 'VORP', accessor: (player) => player.advanced?.vorp, format: (player) => cellNumber(player.advanced?.vorp) },
+  ];
+}
 
 function PlayerSeasonSheet({ player, era, seasonLabel, onClose }) {
   const closeRef = useRef(null);
@@ -413,11 +508,14 @@ function PlayerStatsView({ seasonYear }) {
   const [positionFilter, setPositionFilter] = useState('ALL');
   const [statFilters, setStatFilters] = useState(() => ({ ...EMPTY_PLAYER_FILTERS }));
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [statView, setStatView] = useState('perGame');
   const [sort, setSort] = useState({ key: 'pts', direction: 'desc' });
   const [visible, setVisible] = useState(60);
   const [selected, setSelected] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [playedRecords, setPlayedRecords] = useState({});
+
+  const columns = useMemo(() => playerColumnsForMode(statView), [statView]);
 
   const { data: standings } = useStandings(seasonYear);
   const isEspnSource = data?.source === 'ESPN';
@@ -425,15 +523,20 @@ function PlayerStatsView({ seasonYear }) {
     const teams = standings?.conferences?.flatMap((conference) => conference.teams) || [];
     return (data?.players || []).map((player) => {
       const played = isEspnSource ? playedRecords[player.id] : null;
-      return withDerivedPlayerStats({
+      const base = withDerivedPlayerStats({
         ...player,
         ...teamWinRates(seasonYear, player.team, teams),
         playedWins: played?.wins ?? null,
         playedLosses: played?.losses ?? null,
         playedWinPct: played?.winPct ?? null,
       });
+      return {
+        ...base,
+        extras: getPlayerExtras(base),
+        scaled: getScaledPlayerLine(base, statView, data?.era),
+      };
     });
-  }, [data, standings, seasonYear, isEspnSource, playedRecords]);
+  }, [data, standings, seasonYear, isEspnSource, playedRecords, statView]);
 
   useEffect(() => {
     setPlayedRecords({});
@@ -508,7 +611,7 @@ function PlayerStatsView({ seasonYear }) {
   };
 
   const filtered = useMemo(() => {
-    const column = PLAYER_COLUMNS.find((entry) => entry.id === sort.key);
+    const column = columns.find((entry) => entry.id === sort.key);
     return filterPlayers(players, {
       search,
       teamFilter,
@@ -526,14 +629,41 @@ function PlayerStatsView({ seasonYear }) {
         if (typeof aValue === 'string') return aValue.localeCompare(bValue) * direction;
         return (aValue - bValue) * direction;
       });
-  }, [players, search, teamFilter, positionFilter, statFilters, sort]);
+  }, [players, columns, search, teamFilter, positionFilter, statFilters, sort]);
 
-  useEffect(() => setVisible(60), [search, teamFilter, positionFilter, statFilters, seasonYear]);
+  const cohortSummary = useMemo(() => summarizeCohort(filtered), [filtered]);
+  const per100EstimatedAny = useMemo(
+    () => statView === 'per100' && filtered.some((player) => player.per100Estimated),
+    [statView, filtered],
+  );
 
-  const sortColumn = PLAYER_COLUMNS.find((column) => column.id === sort.key) || PLAYER_COLUMNS[0];
+  useEffect(() => setVisible(60), [search, teamFilter, positionFilter, statFilters, statView, seasonYear]);
+
+  const sortColumn = columns.find((column) => column.id === sort.key) || columns[0];
+
+  const handleViewChange = (nextView) => {
+    setStatView(nextView);
+    const nextColumns = playerColumnsForMode(nextView);
+    if (!nextColumns.some((column) => column.id === sort.key)) {
+      setSort({ key: nextView === 'advanced' ? 'per' : 'pts', direction: 'desc' });
+    }
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildPlayerCsv(filtered, columns);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `fullcourt-players-${data?.seasonLabel || seasonYear}-${statView}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const handleSort = (key) => {
-    const column = PLAYER_COLUMNS.find((entry) => entry.id === key);
+    const column = columns.find((entry) => entry.id === key);
     setSort((previous) => ({
       key,
       direction: previous.key === key
@@ -723,11 +853,48 @@ function PlayerStatsView({ seasonYear }) {
       {data ? (
         <>
           <EraContext era={data.era} seasonLabel={data.seasonLabel} />
+          <div className="stats-view-bar">
+            <SegmentedControl
+              options={PLAYER_STAT_MODES}
+              value={statView}
+              onChange={handleViewChange}
+              ariaLabel="Player stat scale"
+            />
+            <div className="stats-view-bar-right">
+              {statView === 'per100' ? (
+                <span className="stats-scale-badge">
+                  {per100EstimatedAny ? 'Team-pace est. per 100' : 'Exact per 100 poss'}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="stats-export-btn"
+                onClick={handleExportCsv}
+                disabled={!filtered.length}
+                title="Download the filtered table as CSV"
+              >
+                <Download size={12} aria-hidden="true" />
+                <span>CSV</span>
+              </button>
+            </div>
+          </div>
+
+          {cohortSummary ? (
+            <div className="stats-cohort-strip" aria-label="Filtered player averages">
+              <span className="stats-cohort-label">Pool avg ({cohortSummary.count})</span>
+              <span><em>PPG</em> {cellNumber(cohortSummary.ppg)}</span>
+              <span><em>TS%</em> {formatPercent(cohortSummary.tsPct)}</span>
+              <span><em>AST/TO</em> {cellNumber(cohortSummary.astTo, 2)}</span>
+              <span><em>FPTS</em> {cellNumber(cohortSummary.fpts)}</span>
+              <span><em>PER</em> {cellNumber(cohortSummary.per)}</span>
+            </div>
+          ) : null}
+
           <div className="stats-table-wrap">
             <table className="stats-table stats-table--players">
               <thead>
                 <tr>
-                  {PLAYER_COLUMNS.map((column) => (
+                  {columns.map((column) => (
                     <SortHeader
                       key={column.id}
                       column={column}
@@ -738,7 +905,7 @@ function PlayerStatsView({ seasonYear }) {
                 </tr>
               </thead>
               <tbody>
-                {filtered.slice(0, visible).map((player) => (
+                {filtered.slice(0, visible).map((player, index) => (
                   <tr
                     key={`${player.id}-${player.team}`}
                     className={selected?.id === player.id ? 'is-selected' : ''}
@@ -747,13 +914,14 @@ function PlayerStatsView({ seasonYear }) {
                     onClick={() => openProfile(player)}
                   >
                     <td className="stats-player-cell">
+                      <span className="stats-row-rank">{index + 1}</span>
                       <PlayerAvatar player={player} size={27} />
                       <span>
                         <strong>{player.name}</strong>
                         <small>{player.position || '—'} · {player.teamLabel}</small>
                       </span>
                     </td>
-                    {PLAYER_COLUMNS.slice(1).map((column) => (
+                    {columns.slice(1).map((column) => (
                       <td
                         key={column.id}
                         className="stats-number"

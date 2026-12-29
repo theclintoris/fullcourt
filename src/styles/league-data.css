@@ -340,6 +340,105 @@
   }
 }
 
+.stats-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.stats-view-bar .segmented {
+  flex-wrap: wrap;
+}
+
+.stats-view-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stats-scale-badge {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.stats-export-btn {
+  display: inline-flex;
+  height: 31px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-soft);
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.stats-export-btn:hover:not(:disabled) {
+  border-color: var(--line-orange);
+  background: var(--orange-wash);
+  color: var(--orange-light);
+}
+
+.stats-export-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stats-cohort-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 9px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.014);
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.stats-cohort-label {
+  color: var(--text-dim);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.stats-cohort-strip em {
+  margin-right: 3px;
+  color: var(--text-faint);
+  font-size: 7px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stats-row-rank {
+  display: inline-block;
+  min-width: 20px;
+  margin-right: 4px;
+  color: var(--text-faint);
+  font-size: 9px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .stats-fallback-note {
   margin: -4px 0 14px;
   padding: 9px 12px;
