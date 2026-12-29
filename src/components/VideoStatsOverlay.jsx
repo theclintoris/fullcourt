@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
 import { fetchGame, fetchScoreboard } from '../lib/api.js';
 import { formatDecimal, formatPercent, formatSigned } from '../lib/format.js';
@@ -13,6 +13,7 @@ import { findMatchingNbaGame } from '../lib/video-match.js';
 import { LiveDot, TeamLogo } from './ui.jsx';
 
 const POLL_MS = 25_000;
+const AUTO_HIDE_MS = 5_000;
 
 function LeaderCell({ leader, side }) {
   if (!leader) {
@@ -133,10 +134,44 @@ export default function VideoStatsOverlay({
 }) {
   const [prefs, setPrefs] = useState(() => loadOverlayPrefs());
   const [customizing, setCustomizing] = useState(false);
+  const [controlsHidden, setControlsHidden] = useState(false);
+  const hideTimerRef = useRef(null);
+  const hoveringRef = useRef(false);
   const [gameData, setGameData] = useState(initialGame?.players?.length ? initialGame : null);
   const [resolvedId, setResolvedId] = useState(initialGame?.id ? String(initialGame.id) : null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const clearHideTimer = useCallback(() => {
+    if (hideTimerRef.current) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleHide = useCallback(() => {
+    clearHideTimer();
+    hideTimerRef.current = window.setTimeout(() => {
+      if (!hoveringRef.current) setControlsHidden(true);
+    }, AUTO_HIDE_MS);
+  }, [clearHideTimer]);
+
+  const revealControls = useCallback(() => {
+    clearHideTimer();
+    setControlsHidden(false);
+  }, [clearHideTimer]);
+
+  useEffect(() => {
+    if (!open) {
+      hoveringRef.current = false;
+      clearHideTimer();
+      setControlsHidden(false);
+      return undefined;
+    }
+    setControlsHidden(false);
+    scheduleHide();
+    return clearHideTimer;
+  }, [open, scheduleHide, clearHideTimer]);
 
   const updatePrefs = useCallback((patch) => {
     setPrefs((prev) => {
@@ -242,6 +277,22 @@ export default function VideoStatsOverlay({
     event.stopPropagation();
   };
 
+  const handleMouseEnter = () => {
+    hoveringRef.current = true;
+    revealControls();
+  };
+
+  const handleMouseLeave = () => {
+    hoveringRef.current = false;
+    scheduleHide();
+  };
+
+  const handleTouchReveal = (event) => {
+    event.stopPropagation();
+    revealControls();
+    if (!hoveringRef.current) scheduleHide();
+  };
+
   if (!open) {
     if (compact || hideClosedToggle) return null;
     return (
@@ -263,10 +314,15 @@ export default function VideoStatsOverlay({
 
   return (
     <aside
-      className={`vso-panel ${compact ? 'vso-panel--compact' : ''} ${isBoxMode ? 'vso-panel--box' : ''}`}
+      className={`vso-panel ${compact ? 'vso-panel--compact' : ''} ${isBoxMode ? 'vso-panel--box' : ''} ${controlsHidden ? 'is-controls-hidden' : ''}`}
       style={{ '--vso-alpha': prefs.opacity }}
       aria-label="Live game quick stats overlay"
-      onClick={handleStop}
+      onMouseEnter={handleMouseEnter}
+      onMouseMove={revealControls}
+      onMouseLeave={handleMouseLeave}
+      onFocusCapture={handleMouseEnter}
+      onBlurCapture={handleMouseLeave}
+      onClick={handleTouchReveal}
       onDoubleClick={handleStop}
     >
       <header className="vso-head">
