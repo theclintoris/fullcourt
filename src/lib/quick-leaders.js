@@ -40,7 +40,19 @@ export const DEFAULT_OVERLAY_PREFS = {
   opacity: 0.58,
   boxView: 'traditional',
   boxTeam: 'away',
+  position: null,
 };
+
+function sanitizePosition(pos) {
+  if (!pos || typeof pos !== 'object') return null;
+  const rx = Number(pos.rx);
+  const ry = Number(pos.ry);
+  if (!Number.isFinite(rx) || !Number.isFinite(ry)) return null;
+  return {
+    rx: Math.min(1, Math.max(0, rx)),
+    ry: Math.min(1, Math.max(0, ry)),
+  };
+}
 
 export function loadOverlayPrefs() {
   try {
@@ -58,6 +70,7 @@ export function loadOverlayPrefs() {
       opacity: Number.isFinite(opacity) ? Math.min(0.92, Math.max(0.28, opacity)) : DEFAULT_OVERLAY_PREFS.opacity,
       boxView: parsed.boxView === 'advanced' ? 'advanced' : 'traditional',
       boxTeam: parsed.boxTeam === 'home' ? 'home' : 'away',
+      position: sanitizePosition(parsed.position),
     };
   } catch {
     return { ...DEFAULT_OVERLAY_PREFS };

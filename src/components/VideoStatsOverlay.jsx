@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { BarChart3, GripVertical, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
 import { fetchGame, fetchScoreboard } from '../lib/api.js';
 import { formatDecimal, formatPercent, formatSigned } from '../lib/format.js';
 import {
@@ -14,6 +14,8 @@ import { LiveDot, TeamLogo } from './ui.jsx';
 
 const POLL_MS = 25_000;
 const AUTO_HIDE_MS = 5_000;
+const DRAG_MARGIN_PX = 8;
+const DRAG_THRESHOLD_PX = 4;
 
 function LeaderCell({ leader, side }) {
   if (!leader) {
@@ -135,6 +137,12 @@ export default function VideoStatsOverlay({
   const [prefs, setPrefs] = useState(() => loadOverlayPrefs());
   const [customizing, setCustomizing] = useState(false);
   const [controlsHidden, setControlsHidden] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [localPos, setLocalPos] = useState(null);
+  const [coords, setCoords] = useState(null);
+  const panelRef = useRef(null);
+  const dragStateRef = useRef(null);
+  const suppressClickRef = useRef(false);
   const hideTimerRef = useRef(null);
   const hoveringRef = useRef(false);
   const [gameData, setGameData] = useState(initialGame?.players?.length ? initialGame : null);
@@ -287,8 +295,141 @@ export default function VideoStatsOverlay({
     scheduleHide();
   };
 
+  const activePos = compact ? localPos : prefs.position;
+
+  const computeCoords = useCallback((relPos) => {
+    const panel = panelRef.current;
+    const stage = panel?.offsetParent;
+    if (!relPos || !panel || !stage) return null;
+    const stageW = stage.clientWidth;
+    const stageH = stage.clientHeight;
+    const panelW = panel.offsetWidth;
+    const panelH = panel.offsetHeight;
+    const maxX = Math.max(DRAG_MARGIN_PX, stageW - panelW - DRAG_MARGIN_PX);
+    const maxY = Math.max(DRAG_MARGIN_PX, stageH - panelH - DRAG_MARGIN_PX);
+    const spanX = Math.max(0, maxX - DRAG_MARGIN_PX);
+    const spanY = Math.max(0, maxY - DRAG_MARGIN_PX);
+    return {
+      left: Math.round(DRAG_MARGIN_PX + spanX * Math.min(1, Math.max(0, relPos.rx))),
+      top: Math.round(DRAG_MARGIN_PX + spanY * Math.min(1, Math.max(0, relPos.ry))),
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open || dragging) return;
+    if (!activePos) {
+      setCoords(null);
+      return;
+    }
+    setCoords(computeCoords(activePos));
+  }, [open, dragging, activePos, prefs.mode, customizing, controlsHidden, computeCoords]);
+
+  useEffect(() => {
+    if (!open || !activePos) return undefined;
+    const panel = panelRef.current;
+    const stage = panel?.offsetParent;
+    const sync = () => {
+      if (!dragStateRef.current) setCoords(computeCoords(activePos));
+    };
+    let observer = null;
+    if (stage && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(sync);
+      observer.observe(stage);
+      if (panel) observer.observe(panel);
+    }
+    window.addEventListener('resize', sync);
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', sync);
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+    };
+  }, [open, activePos, computeCoords]);
+
+  const handleDragStart = (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest('button, input, select, textarea, a, .vso-box-scroll')) return;
+    const panel = panelRef.current;
+    const stage = panel?.offsetParent;
+    if (!panel || !stage) return;
+
+    const panelRect = panel.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const startLeft = panelRect.left - stageRect.left;
+    const startTop = panelRect.top - stageRect.top;
+
+    dragStateRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startLeft,
+      startTop,
+      moved: false,
+      lastLeft: startLeft,
+      lastTop: startTop,
+    };
+    revealControls();
+
+    const onMove = (moveEvent) => {
+      const state = dragStateRef.current;
+      if (!state || moveEvent.pointerId !== state.pointerId) return;
+      const dx = moveEvent.clientX - state.startX;
+      const dy = moveEvent.clientY - state.startY;
+      if (!state.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      if (!state.moved) {
+        state.moved = true;
+        setDragging(true);
+      }
+      const maxX = Math.max(DRAG_MARGIN_PX, stage.clientWidth - panel.offsetWidth - DRAG_MARGIN_PX);
+      const maxY = Math.max(DRAG_MARGIN_PX, stage.clientHeight - panel.offsetHeight - DRAG_MARGIN_PX);
+      const nextLeft = Math.round(Math.min(maxX, Math.max(DRAG_MARGIN_PX, state.startLeft + dx)));
+      const nextTop = Math.round(Math.min(maxY, Math.max(DRAG_MARGIN_PX, state.startTop + dy)));
+      state.lastLeft = nextLeft;
+      state.lastTop = nextTop;
+      setCoords({ left: nextLeft, top: nextTop });
+    };
+
+    const onEnd = (endEvent) => {
+      const state = dragStateRef.current;
+      if (!state || endEvent.pointerId !== state.pointerId) return;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      dragStateRef.current = null;
+      setDragging(false);
+
+      if (state.moved) {
+        suppressClickRef.current = true;
+        window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+        const spanX = Math.max(0, stage.clientWidth - panel.offsetWidth - DRAG_MARGIN_PX * 2);
+        const spanY = Math.max(0, stage.clientHeight - panel.offsetHeight - DRAG_MARGIN_PX * 2);
+        const relPos = {
+          rx: spanX > 0 ? Math.min(1, Math.max(0, (state.lastLeft - DRAG_MARGIN_PX) / spanX)) : 0,
+          ry: spanY > 0 ? Math.min(1, Math.max(0, (state.lastTop - DRAG_MARGIN_PX) / spanY)) : 0,
+        };
+        if (compact) setLocalPos(relPos);
+        else updatePrefs({ position: relPos });
+      }
+      if (!hoveringRef.current) scheduleHide();
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+  };
+
+  const handleResetPosition = (event) => {
+    event.stopPropagation();
+    if (compact) setLocalPos(null);
+    else updatePrefs({ position: null });
+    setCoords(null);
+  };
+
   const handleTouchReveal = (event) => {
     event.stopPropagation();
+    if (suppressClickRef.current) return;
     revealControls();
     if (!hoveringRef.current) scheduleHide();
   };
@@ -312,11 +453,17 @@ export default function VideoStatsOverlay({
   const isBoxMode = !compact && prefs.mode === 'boxscore';
   const activeBoxTeam = prefs.boxTeam === 'home' ? overlay?.home : overlay?.away;
 
+  const positionStyle = coords
+    ? { left: `${coords.left}px`, top: `${coords.top}px`, right: 'auto' }
+    : {};
+
   return (
     <aside
-      className={`vso-panel ${compact ? 'vso-panel--compact' : ''} ${isBoxMode ? 'vso-panel--box' : ''} ${controlsHidden ? 'is-controls-hidden' : ''}`}
-      style={{ '--vso-alpha': prefs.opacity }}
+      ref={panelRef}
+      className={`vso-panel ${compact ? 'vso-panel--compact' : ''} ${isBoxMode ? 'vso-panel--box' : ''} ${controlsHidden ? 'is-controls-hidden' : ''} ${dragging ? 'is-dragging' : ''}`}
+      style={{ '--vso-alpha': prefs.opacity, ...positionStyle }}
       aria-label="Live game quick stats overlay"
+      onPointerDown={handleDragStart}
       onMouseEnter={handleMouseEnter}
       onMouseMove={revealControls}
       onMouseLeave={handleMouseLeave}
@@ -325,7 +472,8 @@ export default function VideoStatsOverlay({
       onClick={handleTouchReveal}
       onDoubleClick={handleStop}
     >
-      <header className="vso-head">
+      <header className="vso-head vso-drag-handle" title="Drag to move · Double-click to reset position" onDoubleClick={handleResetPosition}>
+        <GripVertical size={compact ? 11 : 13} className="vso-grip" aria-hidden="true" />
         <div className="vso-matchup">
           {overlay ? (
             <>

@@ -1246,6 +1246,37 @@
   transition: border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
+.vso-panel.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+  transition: none;
+}
+
+.vso-drag-handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.vso-box-scroll {
+  touch-action: pan-x pan-y;
+}
+
+.vso-panel.is-dragging .vso-drag-handle {
+  cursor: grabbing;
+}
+
+.vso-grip {
+  flex: none;
+  margin-left: -2px;
+  color: rgba(235, 240, 248, 0.52);
+}
+
+.vso-panel.is-controls-hidden .vso-grid,
+.vso-panel.is-controls-hidden .vso-message {
+  cursor: grab;
+  touch-action: none;
+}
+
 .vso-panel.is-controls-hidden {
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
@@ -1271,10 +1302,14 @@
   pointer-events: none;
 }
 
-.watch-stage:fullscreen .vso-panel,
-.watch-stage:-webkit-full-screen .vso-panel {
+.watch-stage:fullscreen .vso-panel:not([style*='left']),
+.watch-stage:-webkit-full-screen .vso-panel:not([style*='left']) {
   top: 48px;
   right: 16px;
+}
+
+.watch-stage:fullscreen .vso-panel,
+.watch-stage:-webkit-full-screen .vso-panel {
   max-height: calc(100vh - 116px);
 }
 
