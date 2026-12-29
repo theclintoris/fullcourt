@@ -9,6 +9,10 @@ const {
   mergeReboundSplits,
   computeAdvancedLeagueStats,
 } = require('./advanced-league.cjs');
+const {
+  parseEspnGamelogRows,
+  aggregateGamelogPeriod,
+} = require('./time-periods.cjs');
 const duoTeams = require('./duo-teams.json');
 
 const BBR_ORIGIN = 'https://www.basketball-reference.com';
@@ -766,6 +770,52 @@ async function getPlayedWinRates(seasonYear, playerIds = []) {
   }
 
   return { data: { seasonYear: year, records }, fetchedAt: Date.now(), stale: false };
+}
+
+const gamelogCache = new Map();
+const GAMELOG_CACHE_TTL_MS = 15 * 60_000;
+
+async function getPlayerPeriodStats(seasonYear, playerIds = [], period = 'season') {
+  const year = normalizeSeasonYear(seasonYear);
+  const safePeriod = String(period || 'season');
+  const uniqueIds = [...new Set(
+    (Array.isArray(playerIds) ? playerIds : [])
+      .map((id) => String(id || '').trim())
+      .filter((id) => /^\d+$/.test(id)),
+  )].slice(0, 120);
+
+  const now = Date.now();
+  const stats = {};
+  const missing = [];
+
+  for (const id of uniqueIds) {
+    const key = `${year}:${id}`;
+    const entry = gamelogCache.get(key);
+    if (entry && now - entry.storedAt < GAMELOG_CACHE_TTL_MS) {
+      stats[id] = aggregateGamelogPeriod(entry.rows, safePeriod, now);
+    } else {
+      missing.push(id);
+    }
+  }
+
+  if (missing.length) {
+    await mapLimit(missing, 12, async (id) => {
+      try {
+        const raw = await fetchJson(
+          `${ESPN_STATS_ORIGIN.replace(/\/statistics$/, '')}/athletes/${id}/gamelog?season=${year}`,
+          'ESPN',
+        );
+        const rows = parseEspnGamelogRows(raw);
+        const fetchedAt = Date.now();
+        gamelogCache.set(`${year}:${id}`, { rows, storedAt: fetchedAt });
+        stats[id] = aggregateGamelogPeriod(rows, safePeriod, fetchedAt);
+      } catch {
+        // Leave missing so UI retains graceful empty handling.
+      }
+    });
+  }
+
+  return { data: { seasonYear: year, period: safePeriod, stats }, fetchedAt: Date.now(), stale: false };
 }
 
 async function getEspnLeagueBundle(seasonYear) {
@@ -1683,6 +1733,7 @@ module.exports = {
   getTeamStats,
   getPlayerStats,
   getPlayedWinRates,
+  getPlayerPeriodStats,
   getDuoStats,
   getStandings,
   getDailyLeaders,

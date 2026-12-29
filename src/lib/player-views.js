@@ -8,6 +8,56 @@ export const PLAYER_STAT_MODES = [
   { id: 'advanced', label: 'Advanced' },
 ];
 
+export const PLAYER_TIME_PERIODS = [
+  { group: 'Season', options: [{ id: 'season', label: 'Full season' }] },
+  {
+    group: 'Recent games',
+    options: [
+      { id: 'last5', label: 'Last 5 games' },
+      { id: 'last10', label: 'Last 10 games' },
+      { id: 'last15', label: 'Last 15 games' },
+      { id: 'last20', label: 'Last 20 games' },
+    ],
+  },
+  {
+    group: 'Date window',
+    options: [
+      { id: 'days7', label: 'Last 7 days' },
+      { id: 'days14', label: 'Last 14 days' },
+      { id: 'days30', label: 'Last 30 days' },
+    ],
+  },
+  {
+    group: 'By month',
+    options: [
+      { id: 'month:10', label: 'October' },
+      { id: 'month:11', label: 'November' },
+      { id: 'month:12', label: 'December' },
+      { id: 'month:1', label: 'January' },
+      { id: 'month:2', label: 'February' },
+      { id: 'month:3', label: 'March' },
+      { id: 'month:4', label: 'April' },
+    ],
+  },
+  {
+    group: 'Splits',
+    options: [
+      { id: 'home', label: 'Home games' },
+      { id: 'road', label: 'Road games' },
+      { id: 'wins', label: 'In wins' },
+      { id: 'losses', label: 'In losses' },
+    ],
+  },
+];
+
+export function timePeriodLabel(periodId) {
+  for (const section of PLAYER_TIME_PERIODS) {
+    const match = section.options.find((opt) => opt.id === periodId);
+    if (match) return match.label;
+  }
+  return 'Full season';
+}
+
 function round(value, places = 1) {
   if (!Number.isFinite(value)) return null;
   const factor = 10 ** places;

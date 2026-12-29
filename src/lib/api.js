@@ -79,6 +79,10 @@ export function fetchPlayedWinRates(seasonYear, playerIds) {
   return unwrap(getBridge().playedWinRates(seasonYear, playerIds));
 }
 
+export function fetchPlayerPeriodStats(seasonYear, playerIds, period) {
+  return unwrap(getBridge().playerPeriodStats(seasonYear, playerIds, period));
+}
+
 const duoArchives = import.meta.glob('../data/duo-seasons/*.json', { import: 'default' });
 const archiveSeasons = Object.entries(duoArchives).map(([path, load]) => [
   Number(path.match(/(\d{4})\.json$/)[1]), load,

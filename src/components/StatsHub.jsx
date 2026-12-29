@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 import {
   PLAYER_STAT_MODES,
+  PLAYER_TIME_PERIODS,
   buildPlayerCsv,
   getPlayerExtras,
   getScaledPlayerLine,
   summarizeCohort,
+  timePeriodLabel,
 } from '../lib/player-views.js';
 import {
   EMPTY_PLAYER_FILTERS,
@@ -30,7 +32,7 @@ import {
   getActiveFilterChips,
   withDerivedPlayerStats,
 } from '../lib/player-filters.js';
-import { fetchPlayedWinRates } from '../lib/api.js';
+import { fetchPlayedWinRates, fetchPlayerPeriodStats } from '../lib/api.js';
 import { usePlayerStats, useTeamStats } from '../hooks/useLeagueData.js';
 import { useStandings } from '../hooks/useLeagueData.js';
 import { teamWinRates } from '../lib/team-win-rates.js';
@@ -509,6 +511,9 @@ function PlayerStatsView({ seasonYear }) {
   const [statFilters, setStatFilters] = useState(() => ({ ...EMPTY_PLAYER_FILTERS }));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [statView, setStatView] = useState('perGame');
+  const [period, setPeriod] = useState('season');
+  const [periodStatsMap, setPeriodStatsMap] = useState({});
+  const [periodProgress, setPeriodProgress] = useState({ loaded: 0, total: 0, loading: false });
   const [sort, setSort] = useState({ key: 'pts', direction: 'desc' });
   const [visible, setVisible] = useState(60);
   const [selected, setSelected] = useState(null);
@@ -519,24 +524,104 @@ function PlayerStatsView({ seasonYear }) {
 
   const { data: standings } = useStandings(seasonYear);
   const isEspnSource = data?.source === 'ESPN';
+  const isSubPeriod = period !== 'season';
+  const activePeriodLabel = timePeriodLabel(period);
+
   const players = useMemo(() => {
     const teams = standings?.conferences?.flatMap((conference) => conference.teams) || [];
-    return (data?.players || []).map((player) => {
-      const played = isEspnSource ? playedRecords[player.id] : null;
-      const base = withDerivedPlayerStats({
-        ...player,
-        ...teamWinRates(seasonYear, player.team, teams),
-        playedWins: played?.wins ?? null,
-        playedLosses: played?.losses ?? null,
-        playedWinPct: played?.winPct ?? null,
-      });
-      return {
-        ...base,
-        extras: getPlayerExtras(base),
-        scaled: getScaledPlayerLine(base, statView, data?.era),
-      };
-    });
-  }, [data, standings, seasonYear, isEspnSource, playedRecords, statView]);
+    const list = [];
+    for (const player of data?.players || []) {
+      const winRates = teamWinRates(seasonYear, player.team, teams);
+      if (isSubPeriod) {
+        if (!(player.id in periodStatsMap)) continue;
+        const pData = periodStatsMap[player.id];
+        if (!pData) continue;
+        const pace = data?.era?.pace || 100;
+        const base = withDerivedPlayerStats({
+          ...player,
+          games: pData.games,
+          mpg: pData.mpg,
+          stats: pData.stats,
+          advanced: {
+            per: null,
+            ows: null,
+            dws: null,
+            ws: null,
+            ws48: null,
+            obpm: null,
+            dbpm: null,
+            bpm: null,
+            vorp: null,
+            usgPct: null,
+            tsPct: pData.advanced?.tsPct ?? pData.stats?.tsPct ?? null,
+            threePtAr: pData.advanced?.threePtAr ?? null,
+            ftr: pData.advanced?.ftr ?? null,
+          },
+          per100: null,
+          per100Estimated: true,
+          ...winRates,
+          playedWins: pData.playedWins,
+          playedLosses: pData.playedLosses,
+          playedWinPct: pData.playedWinPct,
+        });
+        list.push({
+          ...base,
+          extras: getPlayerExtras(base),
+          scaled: getScaledPlayerLine(base, statView, { pace }),
+        });
+      } else {
+        const played = isEspnSource ? playedRecords[player.id] : null;
+        const base = withDerivedPlayerStats({
+          ...player,
+          ...winRates,
+          playedWins: played?.wins ?? null,
+          playedLosses: played?.losses ?? null,
+          playedWinPct: played?.winPct ?? null,
+        });
+        list.push({
+          ...base,
+          extras: getPlayerExtras(base),
+          scaled: getScaledPlayerLine(base, statView, data?.era),
+        });
+      }
+    }
+    return list;
+  }, [data, standings, seasonYear, isEspnSource, isSubPeriod, periodStatsMap, playedRecords, statView]);
+
+  useEffect(() => {
+    setPeriodStatsMap({});
+    if (!isSubPeriod || !data?.players?.length) {
+      setPeriodProgress({ loaded: 0, total: 0, loading: false });
+      return undefined;
+    }
+    let cancelled = false;
+    const ids = data.players.map((player) => player.id).filter((id) => /^\d+$/.test(String(id)));
+    setPeriodProgress({ loaded: 0, total: ids.length, loading: true });
+
+    const loadAll = async () => {
+      let loaded = 0;
+      for (let index = 0; index < ids.length; index += 60) {
+        if (cancelled) return;
+        const batch = ids.slice(index, index + 60);
+        try {
+          const { data: payload } = await fetchPlayerPeriodStats(seasonYear, batch, period);
+          if (cancelled) return;
+          if (payload?.stats) {
+            setPeriodStatsMap((prev) => ({ ...prev, ...payload.stats }));
+          }
+        } catch {
+          // Continue loading remaining batches on transient error.
+        }
+        loaded += batch.length;
+        if (!cancelled) {
+          setPeriodProgress({ loaded, total: ids.length, loading: loaded < ids.length });
+        }
+      }
+      if (!cancelled) setPeriodProgress({ loaded: ids.length, total: ids.length, loading: false });
+    };
+    loadAll();
+    return () => { cancelled = true; };
+  }, [isSubPeriod, period, seasonYear, data]);
 
   useEffect(() => {
     setPlayedRecords({});
@@ -573,12 +658,12 @@ function PlayerStatsView({ seasonYear }) {
   const presets = useMemo(() => buildFilterPresets(players), [players]);
   const activeFilterCount = useMemo(() => countActiveStatFilters(statFilters), [statFilters]);
   const activeChips = useMemo(() => getActiveFilterChips(statFilters), [statFilters]);
-  const hasAnyFilter = Boolean(search.trim()) || teamFilter !== 'ALL' || positionFilter !== 'ALL' || activeFilterCount > 0;
+  const hasAnyFilter = Boolean(search.trim()) || teamFilter !== 'ALL' || positionFilter !== 'ALL' || period !== 'season' || activeFilterCount > 0;
   const hasAdvancedValues = useMemo(
-    () => players.some((player) => player.advanced?.per != null || player.advanced?.ws != null),
-    [players],
+    () => !isSubPeriod && players.some((player) => player.advanced?.per != null || player.advanced?.ws != null),
+    [isSubPeriod, players],
   );
-  const disableBbrOnlyFilters = Boolean(isEspnSource && !hasAdvancedValues);
+  const disableBbrOnlyFilters = Boolean((isEspnSource || isSubPeriod) && !hasAdvancedValues);
 
   useEffect(() => {
     if (!disableBbrOnlyFilters) return;
@@ -607,6 +692,7 @@ function PlayerStatsView({ seasonYear }) {
     setSearch('');
     setTeamFilter('ALL');
     setPositionFilter('ALL');
+    setPeriod('season');
     setStatFilters({ ...EMPTY_PLAYER_FILTERS });
   };
 
@@ -637,7 +723,7 @@ function PlayerStatsView({ seasonYear }) {
     [statView, filtered],
   );
 
-  useEffect(() => setVisible(60), [search, teamFilter, positionFilter, statFilters, statView, seasonYear]);
+  useEffect(() => setVisible(60), [search, teamFilter, positionFilter, period, statFilters, statView, seasonYear]);
 
   const sortColumn = columns.find((column) => column.id === sort.key) || columns[0];
 
@@ -655,7 +741,7 @@ function PlayerStatsView({ seasonYear }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `fullcourt-players-${data?.seasonLabel || seasonYear}-${statView}.csv`;
+    link.download = `fullcourt-players-${data?.seasonLabel || seasonYear}-${period.replace(':', '-')}-${statView}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -709,6 +795,18 @@ function PlayerStatsView({ seasonYear }) {
           </select>
         </label>
         <label className="stats-filter">
+          <span>Period</span>
+          <select value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Select time period">
+            {PLAYER_TIME_PERIODS.map((section) => (
+              <optgroup key={section.group} label={section.group}>
+                {section.options.map((opt) => (
+                  <option key={opt.id} value={opt.id}>{opt.label}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <label className="stats-filter">
           <span>Min GP</span>
           <select
             value={minGpDropdownValue}
@@ -745,7 +843,9 @@ function PlayerStatsView({ seasonYear }) {
           </button>
         ) : null}
         <span className="stats-toolbar-note" aria-live="polite">
-          {filtered.length} players · {sortColumn.label} {sort.direction === 'asc' ? '↑' : '↓'}
+          {periodProgress.loading
+            ? `Loading ${activePeriodLabel}… ${periodProgress.loaded}/${periodProgress.total}`
+            : `${filtered.length} players · ${isSubPeriod ? `${activePeriodLabel} · ` : ''}${sortColumn.label} ${sort.direction === 'asc' ? '↑' : '↓'}`}
         </span>
         {meta?.stale ? <span className="stats-stale" title={meta.warning || 'Cached league snapshot'}>cached</span> : null}
       </div>

@@ -20,6 +20,7 @@ const {
   getTeamStats,
   getPlayerStats,
   getPlayedWinRates,
+  getPlayerPeriodStats,
   getDuoStats,
   getStandings,
   getCupStandings,
@@ -219,6 +220,11 @@ ipcMain.handle('nba:player-stats', async (event, payload = {}) => {
 ipcMain.handle('nba:played-win-rates', async (event, payload = {}) => {
   assertTrustedSender(event);
   return respond(() => getPlayedWinRates(payload.seasonYear, payload.playerIds));
+});
+
+ipcMain.handle('nba:player-period-stats', async (event, payload = {}) => {
+  assertTrustedSender(event);
+  return respond(() => getPlayerPeriodStats(payload.seasonYear, payload.playerIds, payload.period));
 });
 
 ipcMain.handle('nba:duo-stats', async (event, payload = {}) => {
