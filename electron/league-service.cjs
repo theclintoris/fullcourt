@@ -686,6 +686,79 @@ async function fetchJson(url, source = 'ESPN') {
   }
 }
 
+function parseEspnSplitsWinLoss(raw) {
+  const categories = Array.isArray(raw?.splitCategories) ? raw.splitCategories : [];
+  const byResult = categories.find((cat) => cat?.name === 'byResult');
+  const splits = Array.isArray(byResult?.splits) ? byResult.splits : [];
+  if (!splits.length) return null;
+
+  let wins = 0;
+  let losses = 0;
+  let found = false;
+  for (const entry of splits) {
+    const label = String(entry?.displayName || '').trim();
+    const gp = Number.parseInt(entry?.stats?.[0] ?? '', 10);
+    if (!Number.isFinite(gp) || gp < 0) continue;
+    if (/^wins?$/i.test(label)) {
+      wins = gp;
+      found = true;
+    } else if (/^loss(?:es)?$/i.test(label)) {
+      losses = gp;
+      found = true;
+    }
+  }
+  if (!found || wins + losses <= 0) return null;
+  return {
+    wins,
+    losses,
+    winPct: round((wins / (wins + losses)) * 100, 1),
+  };
+}
+
+const playedRecordCache = new Map();
+const PLAYED_RECORD_TTL_MS = 15 * 60_000;
+
+async function getPlayedWinRates(seasonYear, playerIds = []) {
+  const year = normalizeSeasonYear(seasonYear);
+  const uniqueIds = [...new Set(
+    (Array.isArray(playerIds) ? playerIds : [])
+      .map((id) => String(id || '').trim())
+      .filter((id) => /^\d+$/.test(id)),
+  )].slice(0, 120);
+
+  const now = Date.now();
+  const records = {};
+  const missing = [];
+
+  for (const id of uniqueIds) {
+    const key = `${year}:${id}`;
+    const entry = playedRecordCache.get(key);
+    if (entry && now - entry.storedAt < PLAYED_RECORD_TTL_MS) {
+      if (entry.value) records[id] = entry.value;
+    } else {
+      missing.push(id);
+    }
+  }
+
+  if (missing.length) {
+    await mapLimit(missing, 12, async (id) => {
+      try {
+        const raw = await fetchJson(
+          `${ESPN_STATS_ORIGIN.replace(/\/statistics$/, '')}/athletes/${id}/splits?season=${year}`,
+          'ESPN',
+        );
+        const value = parseEspnSplitsWinLoss(raw);
+        playedRecordCache.set(`${year}:${id}`, { value, storedAt: Date.now() });
+        if (value) records[id] = value;
+      } catch {
+        // Leave unavailable so UI displays a dash rather than guessing.
+      }
+    });
+  }
+
+  return { data: { seasonYear: year, records }, fetchedAt: Date.now(), stale: false };
+}
+
 async function getEspnLeagueBundle(seasonYear) {
   const year = normalizeSeasonYear(seasonYear);
   return cachedFetch(`espn:league:${year}`, 5 * 60_000, 24 * 60 * 60_000, async () => {
@@ -1600,6 +1673,7 @@ module.exports = {
   getCupKnockout,
   getTeamStats,
   getPlayerStats,
+  getPlayedWinRates,
   getDuoStats,
   getStandings,
   getDailyLeaders,
@@ -1612,6 +1686,7 @@ module.exports = {
     parseLeaguePage,
     parseEspnLeagueBundle,
     parseEspnPlayerStats,
+    parseEspnSplitsWinLoss,
     parsePlayerTable,
     mergePlayerTables,
     parseStandings,

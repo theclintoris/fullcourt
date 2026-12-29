@@ -408,3 +408,25 @@ test('parseEspnTeamReboundSplits and mergeReboundSplits weight traded player OR/
   assert.equal(split.oreb, 1.0);
   assert.equal(split.dreb, 5.0);
 });
+
+test('parseEspnSplitsWinLoss extracts team W-L record and win percentage in games played', () => {
+  assert.deepEqual(_internal.parseEspnSplitsWinLoss({
+    splitCategories: [
+      {
+        name: 'byResult',
+        splits: [
+          { displayName: 'Wins', stats: ['19', '36.2'] },
+          { displayName: 'Losses', stats: ['6', '34.8'] },
+        ],
+      },
+    ],
+  }), { wins: 19, losses: 6, winPct: 76.0 });
+
+  assert.deepEqual(_internal.parseEspnSplitsWinLoss({
+    splitCategories: [
+      { name: 'byResult', splits: [{ displayName: 'Wins', stats: ['3'] }] },
+    ],
+  }), { wins: 3, losses: 0, winPct: 100.0 });
+
+  assert.equal(_internal.parseEspnSplitsWinLoss({ splitCategories: [] }), null);
+});

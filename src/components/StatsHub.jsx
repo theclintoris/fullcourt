@@ -22,6 +22,7 @@ import {
   getActiveFilterChips,
   withDerivedPlayerStats,
 } from '../lib/player-filters.js';
+import { fetchPlayedWinRates } from '../lib/api.js';
 import { usePlayerStats, useTeamStats } from '../hooks/useLeagueData.js';
 import { useStandings } from '../hooks/useLeagueData.js';
 import { teamWinRates } from '../lib/team-win-rates.js';
@@ -251,8 +252,16 @@ const PLAYER_COLUMNS = [
   { id: 'name', label: 'Player', defaultDirection: 'asc', accessor: (player) => player.name, format: (player) => player.name },
   { id: 'team', label: 'Team', defaultDirection: 'asc', accessor: (player) => player.team, format: (player) => player.team },
   { id: 'games', label: 'GP', accessor: (player) => player.games, format: (player) => formatNumber(player.games) },
-  { id: 'regularWinPct', label: 'Team W% Reg', accessor: (player) => player.regularWinPct, format: (player) => formatPercent(player.regularWinPct) },
-  { id: 'playoffWinPct', label: 'Team W% PO', accessor: (player) => player.playoffWinPct, format: (player) => formatPercent(player.playoffWinPct) },
+  { id: 'regularWinPct', label: 'Team W%', accessor: (player) => player.regularWinPct, format: (player) => formatPercent(player.regularWinPct) },
+  {
+    id: 'playedWinPct',
+    label: 'W% Played',
+    accessor: (player) => player.playedWinPct,
+    format: (player) => formatPercent(player.playedWinPct),
+    title: (player) => (player.playedWins != null && player.playedLosses != null
+      ? `${player.playedWins}-${player.playedLosses} in games played`
+      : undefined),
+  },
   { id: 'mpg', label: 'MPG', accessor: (player) => player.mpg, format: (player) => cellNumber(player.mpg) },
   { id: 'pts', label: 'PPG', accessor: (player) => player.stats?.pts, format: (player) => cellNumber(player.stats?.pts) },
   { id: 'reb', label: 'RPG', accessor: (player) => player.stats?.reb, format: (player) => cellNumber(player.stats?.reb) },
@@ -408,17 +417,46 @@ function PlayerStatsView({ seasonYear }) {
   const [visible, setVisible] = useState(60);
   const [selected, setSelected] = useState(null);
   const [expanded, setExpanded] = useState(false);
+  const [playedRecords, setPlayedRecords] = useState({});
 
   const { data: standings } = useStandings(seasonYear);
+  const isEspnSource = data?.source === 'ESPN';
   const players = useMemo(() => {
     const teams = standings?.conferences?.flatMap((conference) => conference.teams) || [];
-    return (data?.players || []).map((player) =>
-      withDerivedPlayerStats({
+    return (data?.players || []).map((player) => {
+      const played = isEspnSource ? playedRecords[player.id] : null;
+      return withDerivedPlayerStats({
         ...player,
         ...teamWinRates(seasonYear, player.team, teams),
-      }),
-    );
-  }, [data, standings, seasonYear]);
+        playedWins: played?.wins ?? null,
+        playedLosses: played?.losses ?? null,
+        playedWinPct: played?.winPct ?? null,
+      });
+    });
+  }, [data, standings, seasonYear, isEspnSource, playedRecords]);
+
+  useEffect(() => {
+    setPlayedRecords({});
+    if (!isEspnSource || !data?.players?.length) return undefined;
+    let cancelled = false;
+    const ids = data.players.map((player) => player.id).filter((id) => /^\d+$/.test(String(id)));
+    const loadAll = async () => {
+      for (let index = 0; index < ids.length; index += 60) {
+        if (cancelled) return;
+        const batch = ids.slice(index, index + 60);
+        try {
+          const { data: payload } = await fetchPlayedWinRates(seasonYear, batch);
+          if (cancelled) return;
+          if (!payload?.records) continue;
+          setPlayedRecords((prev) => ({ ...prev, ...payload.records }));
+        } catch {
+          // Keep partial records rather than failing the whole stats table.
+        }
+      }
+    };
+    loadAll();
+    return () => { cancelled = true; };
+  }, [isEspnSource, seasonYear, data]);
   const teams = useMemo(
     () => [...new Set(players.map((player) => player.team))]
       .filter((team) => team && team !== 'TOT')
@@ -433,7 +471,6 @@ function PlayerStatsView({ seasonYear }) {
   const activeFilterCount = useMemo(() => countActiveStatFilters(statFilters), [statFilters]);
   const activeChips = useMemo(() => getActiveFilterChips(statFilters), [statFilters]);
   const hasAnyFilter = Boolean(search.trim()) || teamFilter !== 'ALL' || positionFilter !== 'ALL' || activeFilterCount > 0;
-  const isEspnSource = data?.source === 'ESPN';
   const hasAdvancedValues = useMemo(
     () => players.some((player) => player.advanced?.per != null || player.advanced?.ws != null),
     [players],
@@ -717,7 +754,13 @@ function PlayerStatsView({ seasonYear }) {
                       </span>
                     </td>
                     {PLAYER_COLUMNS.slice(1).map((column) => (
-                      <td key={column.id} className="stats-number">{column.format(player)}</td>
+                      <td
+                        key={column.id}
+                        className="stats-number"
+                        title={column.title ? column.title(player) : undefined}
+                      >
+                        {column.format(player)}
+                      </td>
                     ))}
                   </tr>
                 ))}
