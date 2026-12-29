@@ -4,6 +4,11 @@ const cheerio = require('cheerio');
 const { ServiceError, getScoreboard, getGame } = require('./nba-service.cjs');
 const { parseCupStandings } = require('./cup-standings.cjs');
 const { parseTeamDuoStats } = require('./duo-stats.cjs');
+const {
+  parseEspnTeamReboundSplits,
+  mergeReboundSplits,
+  computeAdvancedLeagueStats,
+} = require('./advanced-league.cjs');
 const duoTeams = require('./duo-teams.json');
 
 const BBR_ORIGIN = 'https://www.basketball-reference.com';
@@ -380,6 +385,28 @@ function parseEspnLeagueBundle(byTeamRaw, standingsInput, requestedYear) {
       abbreviation,
       gp,
       pace,
+      pts,
+      fgm,
+      fga,
+      tpm,
+      ftm,
+      fta,
+      oreb,
+      dreb: asNumber(def.defensiveRebounds),
+      reb: asNumber(gen.rebounds),
+      ast: asNumber(off.assists),
+      stl: asNumber(def.steals),
+      blk: asNumber(def.blocks),
+      tov,
+      pf: asNumber(gen.fouls),
+      oppPts,
+      oppFgm,
+      oppFga,
+      oppFtm: asNumber(oppOff.freeThrowsMade),
+      oppFta,
+      oppOreb,
+      oppDreb,
+      oppTov,
       usageDenom: fga + 0.44 * fta + tov,
     };
     if (teamId) teamTotalsById.set(teamId, teamTotals);
@@ -466,7 +493,7 @@ function parseEspnLeagueBundle(byTeamRaw, standingsInput, requestedYear) {
   };
 }
 
-function parseEspnPlayerStats(byAthletePages, bundle) {
+function parseEspnPlayerStats(byAthletePages, bundle, reboundSplits = null) {
   const seen = new Set();
   const players = [];
 
@@ -555,6 +582,11 @@ function parseEspnPlayerStats(byAthletePages, bundle) {
         }
       }
 
+      const split = reboundSplits?.get(athleteId) || null;
+      const oreb = split?.oreb ?? null;
+      const dreb = split?.dreb ?? null;
+      const gamesStarted = split?.gamesStarted ?? null;
+
       players.push({
         id: athleteId,
         name: cleanName(athlete.displayName || athlete.shortName || ''),
@@ -565,7 +597,7 @@ function parseEspnPlayerStats(byAthletePages, bundle) {
         age: nullableNumber(athlete.age),
         position: athlete.position?.abbreviation || '',
         games,
-        gamesStarted: null,
+        gamesStarted,
         mpg,
         stats: {
           fgm,
@@ -577,8 +609,8 @@ function parseEspnPlayerStats(byAthletePages, bundle) {
           ftm,
           fta,
           ftPct: round(nullableNumber(off.freeThrowPct), 1),
-          oreb: null,
-          dreb: null,
+          oreb,
+          dreb,
           reb,
           ast,
           stl,
@@ -617,8 +649,32 @@ function parseEspnPlayerStats(byAthletePages, bundle) {
     }
   }
 
-  players.sort((a, b) => (b.stats.pts - a.stats.pts) || a.name.localeCompare(b.name));
-  return players;
+  const enriched = bundle?.teamTotalsByAbbr?.size
+    ? computeAdvancedLeagueStats(players, bundle.teamTotalsByAbbr, bundle.era)
+    : players;
+  enriched.sort((a, b) => (b.stats.pts - a.stats.pts) || a.name.localeCompare(b.name));
+  return enriched;
+}
+
+async function getEspnReboundSplits(seasonYear) {
+  const year = normalizeSeasonYear(seasonYear);
+  return cachedFetch(`espn:rebounds:${year}`, 15 * 60_000, 24 * 60 * 60_000, async () => {
+    const allRows = [];
+    for (let index = 0; index < duoTeams.length; index += 6) {
+      const batch = duoTeams.slice(index, index + 6);
+      const settled = await Promise.allSettled(
+        batch.map(async (team) => {
+          const url = `https://www.espn.com/nba/team/stats/_/name/${team.logoCode}/season/${year}/seasontype/2`;
+          const html = await fetchText(url, 0, 'ESPN');
+          return parseEspnTeamReboundSplits(html);
+        }),
+      );
+      for (const result of settled) {
+        if (result.status === 'fulfilled') allRows.push(...result.value);
+      }
+    }
+    return mergeReboundSplits(allRows);
+  }, 'ESPN');
 }
 
 async function fetchJson(url, source = 'ESPN') {
@@ -1139,11 +1195,12 @@ async function getPlayerStats(seasonYear) {
   const year = normalizeSeasonYear(seasonYear);
   if (year === currentSeasonYear()) {
     try {
-      const [bundle, pages] = await Promise.all([
+      const [bundle, pages, splits] = await Promise.all([
         getEspnLeagueBundle(year),
         getEspnPlayerPages(year),
+        getEspnReboundSplits(year).catch(() => null),
       ]);
-      const players = parseEspnPlayerStats(pages.data, bundle.data);
+      const players = parseEspnPlayerStats(pages.data, bundle.data, splits?.data || null);
       if (players.length) {
         return {
           data: {

@@ -4,10 +4,13 @@ import assert from 'node:assert/strict';
 import {
   EMPTY_PLAYER_FILTERS,
   buildFilterPresets,
+  computeFantasyScore,
+  computeGameScore,
   countActiveStatFilters,
   filterPlayers,
   getActiveFilterChips,
   qualifiedMinGames,
+  withDerivedPlayerStats,
 } from '../src/lib/player-filters.js';
 
 const PLAYERS = [
@@ -87,4 +90,33 @@ test('filter chips and counts reflect active numeric bounds', () => {
     getActiveFilterChips(filters).map((chip) => chip.text),
     ['GP ≥ 20', 'TOV ≤ 3', 'TS% ≥ 60%'],
   );
+});
+
+test('computeFantasyScore and computeGameScore match app formulas and handle missing ORB/DRB splits', () => {
+  const exactPlayer = {
+    stats: {
+      pts: 30, fgm: 10, fga: 20, ftm: 7, fta: 8, tpm: 3,
+      oreb: 2, dreb: 8, reb: 10, ast: 8, stl: 2, blk: 1, pf: 2, tov: 3,
+    },
+  };
+  assert.equal(computeFantasyScore(exactPlayer), 61.5);
+  assert.equal(computeGameScore(exactPlayer), 27.9);
+
+  const espnLikePlayer = {
+    stats: {
+      pts: 30, fgm: 10, fga: 20, ftm: 7, fta: 8, tpm: 3,
+      oreb: null, dreb: null, reb: 10, ast: 8, stl: 2, blk: 1, pf: 2, tov: 3,
+    },
+  };
+  assert.equal(computeGameScore(espnLikePlayer), 28.1);
+
+  const enriched = withDerivedPlayerStats(espnLikePlayer);
+  assert.equal(enriched.fantasyScore, 61.5);
+  assert.equal(enriched.gameScore, 28.1);
+  assert.deepEqual(
+    filterPlayers([enriched], { filters: { ...EMPTY_PLAYER_FILTERS, minFpts: '60', minGmSc: '27' } }).length,
+    1,
+  );
+  assert.equal(computeFantasyScore({ stats: { pts: null } }), null);
+  assert.equal(computeGameScore({ stats: { pts: null } }), null);
 });

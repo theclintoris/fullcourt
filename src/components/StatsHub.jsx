@@ -20,6 +20,7 @@ import {
   countActiveStatFilters,
   filterPlayers,
   getActiveFilterChips,
+  withDerivedPlayerStats,
 } from '../lib/player-filters.js';
 import { usePlayerStats, useTeamStats } from '../hooks/useLeagueData.js';
 import { useStandings } from '../hooks/useLeagueData.js';
@@ -264,6 +265,8 @@ const PLAYER_COLUMNS = [
   { id: 'ftPct', label: 'FT%', accessor: (player) => player.stats?.ftPct, format: (player) => formatPercent(player.stats?.ftPct) },
   { id: 'tsPct', label: 'TS%', accessor: (player) => player.advanced?.tsPct, format: (player) => formatPercent(player.advanced?.tsPct) },
   { id: 'usgPct', label: 'USG%', accessor: (player) => player.advanced?.usgPct, format: (player) => formatPercent(player.advanced?.usgPct) },
+  { id: 'fantasyScore', label: 'FPTS', accessor: (player) => player.fantasyScore, format: (player) => cellNumber(player.fantasyScore) },
+  { id: 'gameScore', label: 'GmSc', accessor: (player) => player.gameScore, format: (player) => cellNumber(player.gameScore) },
   { id: 'per', label: 'PER', accessor: (player) => player.advanced?.per, format: (player) => cellNumber(player.advanced?.per) },
   { id: 'ws', label: 'WS', accessor: (player) => player.advanced?.ws, format: (player) => cellNumber(player.advanced?.ws) },
   { id: 'bpm', label: 'BPM', accessor: (player) => player.advanced?.bpm, format: (player) => cellNumber(player.advanced?.bpm) },
@@ -359,6 +362,8 @@ function PlayerSeasonSheet({ player, era, seasonLabel, onClose }) {
             <div className="sheet-table-row sheet-table-head"><span>Metric</span><span>Value</span><span>Era</span></div>
             {[
               ['PER', formatDecimal(player.advanced?.per, 1), ''],
+              ['FPTS', formatDecimal(player.fantasyScore, 1), 'per game'],
+              ['GmSc', formatDecimal(player.gameScore, 1), 'per game'],
               ['TS%', formatPercent(player.advanced?.tsPct), profile?.adjusted?.tsPlus ? `TS+ ${formatNumber(profile.adjusted.tsPlus)}` : ''],
               ['USG%', formatPercent(player.advanced?.usgPct), ''],
               ['PTS / 100', formatDecimal(profile?.per100?.pts, 1), profile?.adjusted?.ptsPer100 ? `adj ${formatNumber(profile.adjusted.ptsPer100)}` : ''],
@@ -407,9 +412,12 @@ function PlayerStatsView({ seasonYear }) {
   const { data: standings } = useStandings(seasonYear);
   const players = useMemo(() => {
     const teams = standings?.conferences?.flatMap((conference) => conference.teams) || [];
-    return (data?.players || []).map((player) => ({
-      ...player, ...teamWinRates(seasonYear, player.team, teams),
-    }));
+    return (data?.players || []).map((player) =>
+      withDerivedPlayerStats({
+        ...player,
+        ...teamWinRates(seasonYear, player.team, teams),
+      }),
+    );
   }, [data, standings, seasonYear]);
   const teams = useMemo(
     () => [...new Set(players.map((player) => player.team))]
@@ -426,9 +434,14 @@ function PlayerStatsView({ seasonYear }) {
   const activeChips = useMemo(() => getActiveFilterChips(statFilters), [statFilters]);
   const hasAnyFilter = Boolean(search.trim()) || teamFilter !== 'ALL' || positionFilter !== 'ALL' || activeFilterCount > 0;
   const isEspnSource = data?.source === 'ESPN';
+  const hasAdvancedValues = useMemo(
+    () => players.some((player) => player.advanced?.per != null || player.advanced?.ws != null),
+    [players],
+  );
+  const disableBbrOnlyFilters = Boolean(isEspnSource && !hasAdvancedValues);
 
   useEffect(() => {
-    if (!isEspnSource) return;
+    if (!disableBbrOnlyFilters) return;
     setStatFilters((prev) => {
       let changed = false;
       const next = { ...prev };
@@ -440,7 +453,7 @@ function PlayerStatsView({ seasonYear }) {
       }
       return changed ? next : prev;
     });
-  }, [isEspnSource]);
+  }, [disableBbrOnlyFilters]);
 
   const updateFilter = (id, value) => {
     setStatFilters((prev) => ({ ...prev, [id]: value }));
@@ -595,11 +608,11 @@ function PlayerStatsView({ seasonYear }) {
                 <div className="stats-filter-group" key={group}>
                   <h4>
                     {group}
-                    {group === 'Advanced' && isEspnSource ? <small> · PER/BPM/WS unavailable on ESPN</small> : null}
+                    {group === 'Advanced' && disableBbrOnlyFilters ? <small> · PER/BPM/WS unavailable</small> : null}
                   </h4>
                   <div className="stats-filter-grid">
                     {defs.map((def) => {
-                      const disabled = Boolean(isEspnSource && def.bbrOnly);
+                      const disabled = Boolean(disableBbrOnlyFilters && def.bbrOnly);
                       return (
                         <label
                           key={def.id}
@@ -724,8 +737,8 @@ function PlayerStatsView({ seasonYear }) {
           </div>
           <SourceNote>
             {data.source === 'ESPN'
-              ? `Live ${data.seasonLabel} player stats via ESPN (TS%, eFG%, USG% and per-100 estimates derived locally; PER, WS, BPM and VORP are not published by ESPN). Click a player row for career profile.`
-              : 'Per-game, advanced and per-100 data via Basketball Reference. Click a player row for the full season sheet. Era Lab can compare any two player-seasons.'}
+              ? `Live ${data.seasonLabel} player stats via ESPN with ORB/DRB splits; PER, WS, BPM, VORP, FPTS and GmSc are computed locally using published Hollinger, Dean Oliver and BPM 2.0 formulas. Click a player row for career profile.`
+              : 'Per-game, advanced and per-100 data via Basketball Reference; FPTS and GmSc derived locally per game. Click a player row for the full season sheet. Era Lab can compare any two player-seasons.'}
           </SourceNote>
           {expanded && selected ? (
             <PlayerSeasonSheet

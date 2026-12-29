@@ -1,5 +1,55 @@
 export const MIN_GP_OPTIONS = [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 65, 70];
 
+function roundOne(value) {
+  return Math.round(value * 10) / 10;
+}
+
+function finiteOrNull(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+export function computeFantasyScore(player) {
+  const s = player?.stats;
+  if (!s || finiteOrNull(s.pts) === null) return null;
+  const value =
+    (s.pts || 0) * 1 +
+    (s.reb || 0) * 1.2 +
+    (s.ast || 0) * 1.5 +
+    (s.stl || 0) * 3 +
+    (s.blk || 0) * 3 +
+    (s.tpm || 0) * 0.5 -
+    (s.tov || 0) * 1;
+  return Number.isFinite(value) ? roundOne(value) : null;
+}
+
+export function computeGameScore(player) {
+  const s = player?.stats;
+  if (!s || finiteOrNull(s.pts) === null) return null;
+  const oreb = finiteOrNull(s.oreb);
+  const dreb = finiteOrNull(s.dreb);
+  const reboundTerm = oreb !== null && dreb !== null
+    ? 0.7 * oreb + 0.3 * dreb
+    : 0.4 * (s.reb || 0);
+  const value =
+    (s.pts || 0) +
+    0.4 * (s.fgm || 0) -
+    0.7 * (s.fga || 0) -
+    0.4 * ((s.fta || 0) - (s.ftm || 0)) +
+    reboundTerm +
+    (s.stl || 0) +
+    0.7 * (s.ast || 0) +
+    0.7 * (s.blk || 0) -
+    0.4 * (s.pf || 0) -
+    (s.tov || 0);
+  return Number.isFinite(value) ? roundOne(value) : null;
+}
+
+export function withDerivedPlayerStats(player) {
+  const fantasyScore = player?.fantasyScore ?? computeFantasyScore(player);
+  const gameScore = player?.gameScore ?? computeGameScore(player);
+  return { ...player, fantasyScore, gameScore };
+}
+
 export const PLAYER_FILTER_DEFS = [
   { id: 'minGp', label: 'Min GP', group: 'Volume', op: '>=', step: '1', min: '0', placeholder: '0', get: (p) => p.games },
   { id: 'maxGp', label: 'Max GP', group: 'Volume', op: '<=', step: '1', min: '0', placeholder: '82', get: (p) => p.games },
@@ -19,6 +69,8 @@ export const PLAYER_FILTER_DEFS = [
 
   { id: 'minTsPct', label: 'Min TS%', group: 'Advanced', op: '>=', step: '0.5', min: '0', max: '100', placeholder: '0', suffix: '%', get: (p) => p.advanced?.tsPct ?? p.stats?.tsPct },
   { id: 'minUsgPct', label: 'Min USG%', group: 'Advanced', op: '>=', step: '0.5', min: '0', max: '100', placeholder: '0', suffix: '%', get: (p) => p.advanced?.usgPct },
+  { id: 'minFpts', label: 'Min FPTS', group: 'Advanced', op: '>=', step: '1', min: '0', placeholder: '0', get: (p) => p.fantasyScore ?? computeFantasyScore(p) },
+  { id: 'minGmSc', label: 'Min GmSc', group: 'Advanced', op: '>=', step: '0.5', placeholder: '0', get: (p) => p.gameScore ?? computeGameScore(p) },
   { id: 'minPer', label: 'Min PER', group: 'Advanced', op: '>=', step: '0.5', placeholder: '0', bbrOnly: true, get: (p) => p.advanced?.per },
   { id: 'minBpm', label: 'Min BPM', group: 'Advanced', op: '>=', step: '0.5', placeholder: '—', bbrOnly: true, get: (p) => p.advanced?.bpm },
   { id: 'minWs', label: 'Min WS', group: 'Advanced', op: '>=', step: '0.5', placeholder: '0', bbrOnly: true, get: (p) => p.advanced?.ws },
@@ -46,6 +98,8 @@ export function buildFilterPresets(players = []) {
     { id: 'playmakers', label: '6+ APG', values: { minAst: '6' } },
     { id: 'rebounders', label: '8+ RPG', values: { minReb: '8' } },
     { id: 'efficient', label: '60+ TS%', values: { minTsPct: '60' } },
+    { id: 'fantasy', label: '40+ FPTS', values: { minFpts: '40' } },
+    { id: 'gamescore', label: '20+ GmSc', values: { minGmSc: '20' } },
     { id: 'club504090', label: '50 / 40 / 90', values: { minFgPct: '50', minTpPct: '40', minFtPct: '90' } },
   ];
 }

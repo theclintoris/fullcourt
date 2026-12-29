@@ -19,6 +19,7 @@ import {
 
 const require = createRequire(import.meta.url);
 const { buildDailyLeaders, _internal } = require('../electron/league-service.cjs');
+const { parseEspnTeamReboundSplits, mergeReboundSplits } = require('../electron/advanced-league.cjs');
 
 const closeTo = (actual, expected, tolerance = 0.011) => {
   assert.ok(
@@ -379,10 +380,31 @@ test('parseEspnLeagueBundle and parseEspnPlayerStats compute live ratings, era c
   assert.equal(players[0].team, 'GSW');
   assert.equal(players[0].stats.pts, 28.0);
   assert.equal(players[0].stats.fgPct, 47.5);
-  assert.equal(players[0].advanced.per, null);
-  assert.equal(players[0].advanced.ws, null);
+  assert.ok(Number.isFinite(players[0].advanced.per));
+  assert.ok(Number.isFinite(players[0].advanced.ws));
+  assert.ok(Number.isFinite(players[0].advanced.bpm));
+  assert.ok(Number.isFinite(players[0].advanced.vorp));
   assert.ok(players[0].advanced.tsPct > 60);
   assert.ok(players[0].advanced.usgPct > 25);
   assert.equal(players[0].per100Estimated, true);
   assert.ok(players[0].per100.pts > 35);
+});
+
+test('parseEspnTeamReboundSplits and mergeReboundSplits weight traded player OR/DR splits', () => {
+  const htmlA = `
+    <table><tbody><tr><td><a href="https://www.espn.com/nba/player/_/id/100/test-player">Test Player</a></td></tr></tbody></table>
+    <table><tbody><tr><td>10</td><td>8</td><td>30.0</td><td>18.0</td><td>2.0</td><td>6.0</td><td>8.0</td></tr></tbody></table>
+  `;
+  const htmlB = `
+    <table><tbody><tr><td><a href="https://www.espn.com/nba/player/_/id/100/test-player">Test Player</a></td></tr></tbody></table>
+    <table><tbody><tr><td>20</td><td>10</td><td>25.0</td><td>14.0</td><td>0.5</td><td>4.5</td><td>5.0</td></tr></tbody></table>
+  `;
+  const merged = mergeReboundSplits([
+    ...parseEspnTeamReboundSplits(htmlA),
+    ...parseEspnTeamReboundSplits(htmlB),
+  ]);
+  const split = merged.get('100');
+  assert.equal(split.gamesStarted, 18);
+  assert.equal(split.oreb, 1.0);
+  assert.equal(split.dreb, 5.0);
 });
