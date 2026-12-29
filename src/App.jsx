@@ -22,9 +22,11 @@ const FAVORITES_SETUP_KEY = 'fullcourt.favoriteTeamsSetupComplete';
 const NbaCup = lazy(() => import('./components/NbaCup.jsx'));
 const NbaHistory = lazy(() => import('./components/NbaHistory.jsx'));
 const StatisticalOutliers = lazy(() => import('./components/StatisticalOutliers.jsx'));
+const WatchLive = lazy(() => import('./components/WatchLive.jsx'));
 
 const SECTION_LABELS = {
   games: 'NBA GAME CENTER',
+  watch: 'LIVE VIDEO',
   daily: 'DAILY LEADERS',
   stats: 'LEAGUE STATS',
   standings: 'STANDINGS',
@@ -38,6 +40,7 @@ const SECTION_LABELS = {
 
 const PAGE_ARIA = {
   games: 'NBA scores and games',
+  watch: 'Live NBA video streams',
   daily: 'NBA daily stat leaders',
   stats: 'NBA team and player stats',
   standings: 'NBA standings',
@@ -169,6 +172,13 @@ export default function App() {
   }, [page, selectedGameId]);
 
   const renderPage = () => {
+    if (page === 'watch') {
+      return (
+        <Suspense fallback={<LoadingLabel>Loading live NBA video…</LoadingLabel>}>
+          <WatchLive />
+        </Suspense>
+      );
+    }
     if (page === 'daily') {
       return (
         <DailyLeaders

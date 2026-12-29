@@ -19,6 +19,7 @@ import './styles/nba-season-pages.css';
 import './styles/league-responsive.css';
 import './styles/mobile.css';
 import './styles/game-alerts.css';
+import './styles/watch-live.css';
 import App from './App.jsx';
 
 async function bootstrap() {

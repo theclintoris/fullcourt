@@ -7,6 +7,16 @@ const { parseTeamDuoStats } = require('./duo-stats.cjs');
 const duoTeams = require('./duo-teams.json');
 
 const BBR_ORIGIN = 'https://www.basketball-reference.com';
+const ESPN_STATS_ORIGIN = 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics';
+const ESPN_STANDINGS_URL = 'https://site.web.api.espn.com/apis/v2/sports/basketball/nba/standings';
+const ESPN_TO_NBA_ABBR = {
+  GS: 'GSW',
+  NO: 'NOP',
+  NY: 'NYK',
+  SA: 'SAS',
+  UTAH: 'UTA',
+  WSH: 'WAS',
+};
 let fallbackLeague = null;
 const LEAGUE_TIMEOUT_MS = 20000;
 const USER_AGENT =
@@ -217,6 +227,440 @@ function teamLogo(abbreviation) {
   return `https://a.espncdn.com/i/teamlogos/nba/500/${abbreviation.toLowerCase()}.png`;
 }
 
+function normalizeTeamAbbr(abbreviation) {
+  const code = String(abbreviation || '').trim().toUpperCase();
+  return ESPN_TO_NBA_ABBR[code] || code;
+}
+
+function espnCategoryMap(categoriesMeta = [], entries = []) {
+  const namesByCat = new Map();
+  for (const cat of categoriesMeta) {
+    if (cat?.name && Array.isArray(cat.names) && cat.names.length > 0 && !namesByCat.has(cat.name)) {
+      namesByCat.set(cat.name, cat.names);
+    }
+  }
+  const own = {};
+  const opponent = {};
+  const seenCount = new Map();
+  for (const entry of entries || []) {
+    const catName = entry?.name;
+    if (!catName) continue;
+    const names = namesByCat.get(catName) || [];
+    const values = {};
+    const totals = Array.isArray(entry.totals) ? entry.totals : [];
+    for (let i = 0; i < names.length; i += 1) {
+      const key = names[i];
+      if (!key) continue;
+      const parsed = nullableNumber(totals[i]);
+      if (!(key in values) || (values[key] === null && parsed !== null)) {
+        values[key] = parsed;
+      }
+    }
+    const display = String(entry.displayName || '').toLowerCase();
+    const count = seenCount.get(catName) || 0;
+    seenCount.set(catName, count + 1);
+    const isOpponent = display.startsWith('opponent') || (!display && count > 0);
+    if (isOpponent) opponent[catName] = { ...(opponent[catName] || {}), ...values };
+    else own[catName] = { ...(own[catName] || {}), ...values };
+  }
+  return { own, opponent };
+}
+
+function parseEspnLeagueBundle(byTeamRaw, standingsInput, requestedYear) {
+  const seasonYear = normalizeSeasonYear(requestedYear);
+  const standings = standingsInput?.conferences
+    ? standingsInput
+    : standingsInput?.children
+      ? parseStandings(standingsInput, seasonYear)
+      : { conferences: [] };
+  const standingsById = new Map();
+  for (const conference of standings.conferences || []) {
+    for (const team of conference.teams || []) {
+      if (team?.id) standingsById.set(String(team.id), team);
+    }
+  }
+
+  const teams = [];
+  const teamTotalsById = new Map();
+  const teamTotalsByAbbr = new Map();
+  const leagueSums = {
+    gp: 0,
+    pts: 0,
+    oppPts: 0,
+    fgm: 0,
+    fga: 0,
+    tpm: 0,
+    tpa: 0,
+    ftm: 0,
+    fta: 0,
+    oreb: 0,
+    oppDreb: 0,
+    tov: 0,
+    poss: 0,
+  };
+
+  for (const item of byTeamRaw?.teams || []) {
+    const meta = item?.team || {};
+    const teamId = String(meta.id || '');
+    const abbreviation = normalizeTeamAbbr(meta.abbreviation || '');
+    if (!abbreviation) continue;
+    const { own, opponent } = espnCategoryMap(byTeamRaw?.categories, item?.categories);
+    const gen = own.general || {};
+    const off = own.offensive || {};
+    const def = own.defensive || {};
+    const oppOff = opponent.offensive || {};
+    const oppDef = opponent.defensive || {};
+    const standing = standingsById.get(teamId) || null;
+
+    const gp = asNumber(gen.gamesPlayed) || (standing ? standing.wins + standing.losses : 0);
+    const wins = standing?.wins ?? 0;
+    const losses = standing?.losses ?? 0;
+    const games = (wins + losses) || gp;
+
+    const pts = asNumber(off.points);
+    const fgm = asNumber(off.fieldGoalsMade);
+    const fga = asNumber(off.fieldGoalsAttempted);
+    const tpm = asNumber(off.threePointFieldGoalsMade);
+    const tpa = asNumber(off.threePointFieldGoalsAttempted);
+    const ftm = asNumber(off.freeThrowsMade);
+    const fta = asNumber(off.freeThrowsAttempted);
+    const oreb = asNumber(off.offensiveRebounds);
+    const tov = asNumber(off.turnovers);
+
+    const oppPts = asNumber(oppOff.points);
+    const oppFgm = asNumber(oppOff.fieldGoalsMade);
+    const oppFga = asNumber(oppOff.fieldGoalsAttempted);
+    const oppTpm = asNumber(oppOff.threePointFieldGoalsMade);
+    const oppFta = asNumber(oppOff.freeThrowsAttempted);
+    const oppOreb = asNumber(oppOff.offensiveRebounds);
+    const oppDreb = asNumber(oppDef.defensiveRebounds);
+    const oppTov = asNumber(oppOff.turnovers);
+
+    const tmPoss = fga + 0.44 * fta - oreb + tov;
+    const oppPoss = oppFga > 0 ? oppFga + 0.44 * oppFta - oppOreb + oppTov : tmPoss;
+    const poss = (tmPoss + oppPoss) / 2;
+
+    const ppg = round(nullableNumber(off.avgPoints) ?? (gp > 0 ? pts / gp : null), 1);
+    const oppPpg = round(nullableNumber(oppOff.avgPoints) ?? (gp > 0 ? oppPts / gp : null), 1);
+    const diff = ppg !== null && oppPpg !== null ? round(ppg - oppPpg, 1) : null;
+    const ortg = poss > 0 ? round((pts / poss) * 100, 1) : null;
+    const drtg = poss > 0 ? round((oppPts / poss) * 100, 1) : null;
+    const netRtg = ortg !== null && drtg !== null ? round(ortg - drtg, 1) : null;
+    const pace = gp > 0 && poss > 0 ? round(poss / gp, 1) : null;
+    const tsDenom = 2 * (fga + 0.44 * fta);
+    const tsPct = tsDenom > 0 ? round((pts / tsDenom) * 100, 1) : null;
+    const efgPct = fga > 0 ? round(((fgm + 0.5 * tpm) / fga) * 100, 1) : null;
+    const threePtAr = fga > 0 ? round((tpa / fga) * 100, 1) : null;
+    const ftr = fga > 0 ? round((fta / fga) * 100, 1) : null;
+    const tovDenom = fga + 0.44 * fta + tov;
+    const tovPct = tovDenom > 0 ? round((tov / tovDenom) * 100, 1) : null;
+    const orbDenom = oreb + oppDreb;
+    const orbPct = orbDenom > 0 ? round((oreb / orbDenom) * 100, 1) : null;
+    const oppEfgPct = oppFga > 0 ? round(((oppFgm + 0.5 * oppTpm) / oppFga) * 100, 1) : null;
+
+    if (gp > 0 && poss > 0) {
+      leagueSums.gp += gp;
+      leagueSums.pts += pts;
+      leagueSums.oppPts += oppPts;
+      leagueSums.fgm += fgm;
+      leagueSums.fga += fga;
+      leagueSums.tpm += tpm;
+      leagueSums.tpa += tpa;
+      leagueSums.ftm += ftm;
+      leagueSums.fta += fta;
+      leagueSums.oreb += oreb;
+      leagueSums.oppDreb += oppDreb;
+      leagueSums.tov += tov;
+      leagueSums.poss += poss;
+    }
+
+    const logo = meta.logos?.[0]?.href || standing?.logo || teamLogo(abbreviation);
+    const teamTotals = {
+      id: teamId,
+      abbreviation,
+      gp,
+      pace,
+      usageDenom: fga + 0.44 * fta + tov,
+    };
+    if (teamId) teamTotalsById.set(teamId, teamTotals);
+    teamTotalsByAbbr.set(abbreviation, teamTotals);
+
+    teams.push({
+      id: abbreviation,
+      abbreviation,
+      displayName: meta.displayName || meta.name || standing?.displayName || abbreviation,
+      shortDisplayName: meta.shortDisplayName || meta.name || shortTeamName(meta.displayName || abbreviation),
+      logo,
+      color: '#5c6472',
+      wins,
+      losses,
+      gamesPlayed: games,
+      winPct: games > 0 ? round(wins / games, 3) : 0,
+      record: `${wins}-${losses}`,
+      ppg,
+      oppPpg,
+      diff,
+      mov: diff,
+      srs: null,
+      ortg,
+      drtg,
+      netRtg,
+      pace,
+      ftr,
+      threePtAr,
+      tsPct,
+      efgPct,
+      tovPct,
+      orbPct,
+      oppEfgPct,
+      stats: {
+        fgm: round(nullableNumber(off.avgFieldGoalsMade), 1),
+        fga: round(nullableNumber(off.avgFieldGoalsAttempted), 1),
+        fgPct: round(nullableNumber(off.fieldGoalPct), 1),
+        tpm: round(nullableNumber(off.avgThreePointFieldGoalsMade), 1),
+        tpa: round(nullableNumber(off.avgThreePointFieldGoalsAttempted), 1),
+        tpPct: round(nullableNumber(off.threePointFieldGoalPct), 1),
+        ftm: round(nullableNumber(off.avgFreeThrowsMade), 1),
+        fta: round(nullableNumber(off.avgFreeThrowsAttempted), 1),
+        ftPct: round(nullableNumber(off.freeThrowPct), 1),
+        oreb: round(nullableNumber(off.avgOffensiveRebounds), 1),
+        dreb: round(nullableNumber(def.avgDefensiveRebounds), 1),
+        reb: round(nullableNumber(gen.avgRebounds), 1),
+        ast: round(nullableNumber(off.avgAssists), 1),
+        stl: round(nullableNumber(def.avgSteals), 1),
+        blk: round(nullableNumber(def.avgBlocks), 1),
+        tov: round(nullableNumber(off.avgTurnovers), 1),
+        pf: round(nullableNumber(gen.avgFouls), 1),
+        ppg,
+      },
+    });
+  }
+
+  const lgTsDenom = 2 * (leagueSums.fga + 0.44 * leagueSums.fta);
+  const lgTovDenom = leagueSums.fga + 0.44 * leagueSums.fta + leagueSums.tov;
+  const lgOrbDenom = leagueSums.oreb + leagueSums.oppDreb;
+  const lgOrtg = leagueSums.poss > 0 ? round((leagueSums.pts / leagueSums.poss) * 100, 1) : null;
+  const era = {
+    pace: leagueSums.gp > 0 ? round(leagueSums.poss / leagueSums.gp, 1) : null,
+    ortg: lgOrtg,
+    drtg: lgOrtg,
+    tsPct: lgTsDenom > 0 ? round((leagueSums.pts / lgTsDenom) * 100, 1) : null,
+    efgPct: leagueSums.fga > 0 ? round(((leagueSums.fgm + 0.5 * leagueSums.tpm) / leagueSums.fga) * 100, 1) : null,
+    ftr: leagueSums.fga > 0 ? round((leagueSums.fta / leagueSums.fga) * 100, 1) : null,
+    threePtAr: leagueSums.fga > 0 ? round((leagueSums.tpa / leagueSums.fga) * 100, 1) : null,
+    tovPct: lgTovDenom > 0 ? round((leagueSums.tov / lgTovDenom) * 100, 1) : null,
+    orbPct: lgOrbDenom > 0 ? round((leagueSums.oreb / lgOrbDenom) * 100, 1) : null,
+    ppg: leagueSums.gp > 0 ? round(leagueSums.pts / leagueSums.gp, 1) : null,
+  };
+
+  teams.sort((a, b) => (b.winPct - a.winPct) || ((b.ppg || 0) - (a.ppg || 0)));
+
+  return {
+    seasonYear,
+    seasonLabel: seasonLabel(seasonYear),
+    source: 'ESPN',
+    era,
+    teams,
+    teamTotalsById,
+    teamTotalsByAbbr,
+  };
+}
+
+function parseEspnPlayerStats(byAthletePages, bundle) {
+  const seen = new Set();
+  const players = [];
+
+  for (const page of byAthletePages || []) {
+    const categoriesMeta = page?.categories || [];
+    for (const item of page?.athletes || []) {
+      const athlete = item?.athlete || {};
+      const athleteId = String(athlete.id || '');
+      if (!athleteId || seen.has(athleteId)) continue;
+      seen.add(athleteId);
+
+      const { own } = espnCategoryMap(categoriesMeta, item?.categories);
+      const gen = own.general || {};
+      const off = own.offensive || {};
+      const def = own.defensive || {};
+
+      const games = asNumber(gen.gamesPlayed);
+      if (games <= 0) continue;
+
+      const teamId = athlete.teamId != null ? String(athlete.teamId) : '';
+      const rawAbbr = normalizeTeamAbbr(athlete.teamShortName || '');
+      const teamInfo = (teamId && bundle.teamTotalsById?.get(teamId)) || bundle.teamTotalsByAbbr?.get(rawAbbr) || null;
+      const team = teamInfo?.abbreviation || rawAbbr || 'TOT';
+
+      const mpg = round(nullableNumber(gen.avgMinutes), 1) ?? 0;
+      const mpTot = asNumber(gen.minutes);
+      const pts = round(nullableNumber(off.avgPoints), 1) ?? 0;
+      const fgm = round(nullableNumber(off.avgFieldGoalsMade), 1);
+      const fga = round(nullableNumber(off.avgFieldGoalsAttempted), 1);
+      const tpm = round(nullableNumber(off.avgThreePointFieldGoalsMade), 1);
+      const tpa = round(nullableNumber(off.avgThreePointFieldGoalsAttempted), 1);
+      const ftm = round(nullableNumber(off.avgFreeThrowsMade), 1);
+      const fta = round(nullableNumber(off.avgFreeThrowsAttempted), 1);
+      const reb = round(nullableNumber(gen.avgRebounds), 1);
+      const ast = round(nullableNumber(off.avgAssists), 1);
+      const stl = round(nullableNumber(def.avgSteals), 1);
+      const blk = round(nullableNumber(def.avgBlocks), 1);
+      const tov = round(nullableNumber(off.avgTurnovers), 1);
+      const pf = round(nullableNumber(gen.avgFouls), 1);
+
+      const ptsTot = asNumber(off.points);
+      const fgmTot = asNumber(off.fieldGoalsMade);
+      const fgaTot = asNumber(off.fieldGoalsAttempted);
+      const tpmTot = asNumber(off.threePointFieldGoalsMade);
+      const tpaTot = asNumber(off.threePointFieldGoalsAttempted);
+      const ftaTot = asNumber(off.freeThrowsAttempted);
+      const tovTot = asNumber(off.turnovers);
+
+      const tsDenom = 2 * (fgaTot + 0.44 * ftaTot);
+      const tsPct = tsDenom > 0 ? round((ptsTot / tsDenom) * 100, 1) : null;
+      const efgPct = fgaTot > 0 ? round(((fgmTot + 0.5 * tpmTot) / fgaTot) * 100, 1) : null;
+      const threePtAr = fgaTot > 0 ? round((tpaTot / fgaTot) * 100, 1) : null;
+      const ftr = fgaTot > 0 ? round((ftaTot / fgaTot) * 100, 1) : null;
+      const usgPct = mpTot > 0 && teamInfo?.gp > 0 && teamInfo?.usageDenom > 0
+        ? round(100 * (((fgaTot + 0.44 * ftaTot + tovTot) * (teamInfo.gp * 48)) / (mpTot * teamInfo.usageDenom)), 1)
+        : null;
+
+      const pace = teamInfo?.pace || bundle.era?.pace || 0;
+      let per100 = null;
+      let per100Estimated = false;
+      if (mpg > 0 && pace > 0) {
+        const possessions = pace * (mpg / 48);
+        if (possessions > 0) {
+          const factor = 100 / possessions;
+          per100Estimated = true;
+          const scale = (value) => (value === null ? null : round(value * factor, 1));
+          per100 = {
+            fgm: scale(fgm),
+            fga: scale(fga),
+            tpm: scale(tpm),
+            tpa: scale(tpa),
+            ftm: scale(ftm),
+            fta: scale(fta),
+            oreb: null,
+            dreb: null,
+            reb: scale(reb),
+            ast: scale(ast),
+            stl: scale(stl),
+            blk: scale(blk),
+            tov: scale(tov),
+            pf: scale(pf),
+            pts: scale(pts),
+            ortg: null,
+            drtg: null,
+          };
+        }
+      }
+
+      players.push({
+        id: athleteId,
+        name: cleanName(athlete.displayName || athlete.shortName || ''),
+        team,
+        teamLabel: team === 'TOT' ? 'Multiple teams' : team,
+        teamLogo: teamLogo(team),
+        headshot: athlete.headshot?.href || '',
+        age: nullableNumber(athlete.age),
+        position: athlete.position?.abbreviation || '',
+        games,
+        gamesStarted: null,
+        mpg,
+        stats: {
+          fgm,
+          fga,
+          fgPct: round(nullableNumber(off.fieldGoalPct), 1),
+          tpm,
+          tpa,
+          tpPct: round(nullableNumber(off.threePointFieldGoalPct), 1),
+          ftm,
+          fta,
+          ftPct: round(nullableNumber(off.freeThrowPct), 1),
+          oreb: null,
+          dreb: null,
+          reb,
+          ast,
+          stl,
+          blk,
+          tov,
+          pf,
+          pts,
+          efgPct,
+          tsPct,
+        },
+        advanced: {
+          per: null,
+          tsPct,
+          threePtAr,
+          ftr,
+          orbPct: null,
+          drbPct: null,
+          trbPct: null,
+          astPct: null,
+          stlPct: null,
+          blkPct: null,
+          tovPct: null,
+          usgPct,
+          ows: null,
+          dws: null,
+          ws: null,
+          ws48: null,
+          obpm: null,
+          dbpm: null,
+          bpm: null,
+          vorp: null,
+        },
+        per100,
+        per100Estimated,
+      });
+    }
+  }
+
+  players.sort((a, b) => (b.stats.pts - a.stats.pts) || a.name.localeCompare(b.name));
+  return players;
+}
+
+async function fetchJson(url, source = 'ESPN') {
+  const text = await fetchText(url, 0, source);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ServiceError(`${source} returned invalid JSON.`, 'INVALID_RESPONSE');
+  }
+}
+
+async function getEspnLeagueBundle(seasonYear) {
+  const year = normalizeSeasonYear(seasonYear);
+  return cachedFetch(`espn:league:${year}`, 5 * 60_000, 24 * 60 * 60_000, async () => {
+    const [byTeamRaw, standingsResult] = await Promise.all([
+      fetchJson(`${ESPN_STATS_ORIGIN}/byteam?season=${year}&seasontype=2&limit=50`, 'ESPN'),
+      getStandings(year).catch(() => null),
+    ]);
+    const bundle = parseEspnLeagueBundle(byTeamRaw, standingsResult?.data || null, year);
+    if (!bundle.teams.length) {
+      throw new ServiceError('ESPN returned no team stats for this season.', 'EMPTY_RESPONSE');
+    }
+    return bundle;
+  }, 'ESPN');
+}
+
+async function getEspnPlayerPages(seasonYear) {
+  const year = normalizeSeasonYear(seasonYear);
+  return cachedFetch(`espn:players:${year}`, 5 * 60_000, 24 * 60 * 60_000, async () => {
+    const baseUrl = `${ESPN_STATS_ORIGIN}/byathlete?season=${year}&seasontype=2&limit=250&isqualified=false&sort=offensive.avgPoints:desc`;
+    const first = await fetchJson(`${baseUrl}&page=1`, 'ESPN');
+    const totalPages = Math.min(Math.max(Number(first?.pagination?.pages) || 1, 1), 8);
+    if (totalPages === 1) return [first];
+    const rest = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_item, index) =>
+        fetchJson(`${baseUrl}&page=${index + 2}`, 'ESPN'),
+      ),
+    );
+    return [first, ...rest];
+  }, 'ESPN');
+}
+
 function teamAbbreviationFromHref(href = '') {
   const match = String(href).match(/\/teams\/([A-Z0-9]{2,4})\//);
   return match ? match[1] : '';
@@ -400,6 +844,23 @@ async function getLeagueBundle(seasonYear) {
 
 async function getTeamStats(seasonYear) {
   const year = normalizeSeasonYear(seasonYear);
+  if (year === currentSeasonYear()) {
+    try {
+      const result = await getEspnLeagueBundle(year);
+      return {
+        ...result,
+        data: {
+          seasonYear: result.data.seasonYear,
+          seasonLabel: result.data.seasonLabel,
+          source: result.data.source,
+          era: result.data.era,
+          teams: result.data.teams,
+        },
+      };
+    } catch {
+      // Fall through to Basketball Reference or the offline fallback.
+    }
+  }
   try {
     const result = await getLeagueBundle(year);
     return {
@@ -407,6 +868,7 @@ async function getTeamStats(seasonYear) {
       data: {
         seasonYear: result.data.seasonYear,
         seasonLabel: result.data.seasonLabel,
+        source: 'Basketball Reference',
         era: result.data.era,
         teams: result.data.teams,
       },
@@ -675,6 +1137,31 @@ function mergePlayerTables(perGameHtml, advancedHtml, perPossHtml, league) {
 
 async function getPlayerStats(seasonYear) {
   const year = normalizeSeasonYear(seasonYear);
+  if (year === currentSeasonYear()) {
+    try {
+      const [bundle, pages] = await Promise.all([
+        getEspnLeagueBundle(year),
+        getEspnPlayerPages(year),
+      ]);
+      const players = parseEspnPlayerStats(pages.data, bundle.data);
+      if (players.length) {
+        return {
+          data: {
+            seasonYear: bundle.data.seasonYear,
+            seasonLabel: bundle.data.seasonLabel,
+            source: 'ESPN',
+            era: bundle.data.era,
+            players,
+          },
+          fetchedAt: Math.max(bundle.fetchedAt, pages.fetchedAt),
+          stale: Boolean(bundle.stale || pages.stale),
+          warning: bundle.warning || pages.warning || null,
+        };
+      }
+    } catch {
+      // Fall through to Basketball Reference or the offline fallback.
+    }
+  }
   try {
     const [bundle, tables] = await Promise.all([
       getLeagueBundle(year),
@@ -709,6 +1196,7 @@ async function getPlayerStats(seasonYear) {
       data: {
         seasonYear: bundle.data.seasonYear,
         seasonLabel: bundle.data.seasonLabel,
+        source: 'Basketball Reference',
         era: bundle.data.era,
         players,
       },
@@ -1063,7 +1551,10 @@ module.exports = {
     normalizeSeasonYear,
     currentSeasonYear,
     seasonLabel,
+    normalizeTeamAbbr,
     parseLeaguePage,
+    parseEspnLeagueBundle,
+    parseEspnPlayerStats,
     parsePlayerTable,
     mergePlayerTables,
     parseStandings,

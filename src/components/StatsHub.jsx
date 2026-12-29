@@ -223,7 +223,10 @@ function TeamStatsView({ seasonYear }) {
           </div>
           {!teams.length ? <p className="stats-empty">No teams match that search.</p> : null}
           <SourceNote>
-            Team stats and league context via Basketball Reference. {refreshing ? 'Refreshing…' : 'Cached for one hour.'}
+            {data.source === 'ESPN'
+              ? `Live ${data.seasonLabel} team stats and derived ratings via ESPN.`
+              : 'Team stats and league context via Basketball Reference.'}
+            {' '}{refreshing ? 'Refreshing…' : data.source === 'ESPN' ? 'Cached for five minutes.' : 'Cached for one hour.'}
           </SourceNote>
         </>
       ) : null}
@@ -551,8 +554,9 @@ function PlayerStatsView({ seasonYear }) {
             ) : null}
           </div>
           <SourceNote>
-            Per-game, advanced and per-100 data via Basketball Reference. Click a player row for
-            the full season sheet. Era Lab can compare any two player-seasons.
+            {data.source === 'ESPN'
+              ? `Live ${data.seasonLabel} player stats via ESPN (TS%, eFG%, USG% and per-100 estimates derived locally; PER, WS, BPM and VORP are not published by ESPN). Click a player row for career profile.`
+              : 'Per-game, advanced and per-100 data via Basketball Reference. Click a player row for the full season sheet. Era Lab can compare any two player-seasons.'}
           </SourceNote>
           {expanded && selected ? (
             <PlayerSeasonSheet
@@ -590,7 +594,9 @@ export default function StatsHub({ seasonYear, onSeasonChange }) {
       />
       <div className="stats-mode-row">
         <SegmentedControl options={STAT_MODES} value={mode} onChange={setMode} ariaLabel="Stats view" />
-        <span className="stats-source-badge"><BarChart3 size={13} /> Basketball Reference + ESPN</span>
+        <span className="stats-source-badge">
+          <BarChart3 size={13} /> {seasonYear === currentSeasonYear() ? 'ESPN Live + BBR Archive' : 'Basketball Reference + ESPN'}
+        </span>
       </div>
       <div className="stats-mode-content">
         {mode === 'teams' ? <TeamStatsView seasonYear={seasonYear} /> : null}

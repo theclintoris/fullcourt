@@ -140,6 +140,49 @@ function createRecordsBridge(service) {
   };
 }
 
+function createVideoBridge(services) {
+  const storageKey = 'fullcourt.video.manifestUrl';
+  const readUrl = () => {
+    try {
+      return localStorage.getItem(storageKey) || '';
+    } catch {
+      return '';
+    }
+  };
+  const info = () => {
+    const url = readUrl();
+    return { configured: Boolean(url), maskedUrl: services.maskManifestUrl(url) };
+  };
+  return {
+    settings: () => Promise.resolve({ ok: true, data: info(), meta: null }),
+    saveSettings: (payload = {}) => {
+      try {
+        const next = payload.manifestUrl ? services.normalizeManifestUrl(payload.manifestUrl) : '';
+        if (next) localStorage.setItem(storageKey, next);
+        else localStorage.removeItem(storageKey);
+        return Promise.resolve({ ok: true, data: info(), meta: null });
+      } catch (error) {
+        return Promise.resolve({
+          ok: false,
+          error: { code: 'INVALID_MANIFEST', message: error.message || 'Invalid manifest URL.' },
+        });
+      }
+    },
+    catalog: (force) => call(() => services.getVideoCatalog(readUrl(), { force: Boolean(force) })),
+    streams: (itemId, type, force) =>
+      call(() => services.getVideoStreams(readUrl(), itemId, type, { force: Boolean(force) })),
+    meta: (itemId, type, force) =>
+      call(() => services.getVideoMeta(readUrl(), itemId, type, { force: Boolean(force) })),
+    openExternal: (url) => {
+      if (!/^https:\/\//i.test(String(url || ''))) {
+        return Promise.resolve({ ok: false, error: { code: 'INVALID_URL', message: 'Only https:// stream links can be opened externally.' } });
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return Promise.resolve({ ok: true, data: { opened: true }, meta: null });
+    },
+  };
+}
+
 export async function installMobileBridge() {
   if (typeof window === 'undefined' || window.fullcourt) return false;
   if (!Capacitor.isNativePlatform()) return false;
@@ -152,6 +195,7 @@ export async function installMobileBridge() {
       settings: () => nativeGameAlerts.settings(),
       save: (preferences) => nativeGameAlerts.save(preferences),
     },
+    video: createVideoBridge(services),
     scoreboard: (date) => call(() => services.getScoreboard(date)),
     game: (gameId) => call(() => services.getGame(gameId)),
     player: (playerId, seasonYear) => call(() => services.getPlayer(playerId, seasonYear)),

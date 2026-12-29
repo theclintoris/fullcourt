@@ -3,6 +3,12 @@
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, Notification, shell, session } = require('electron');
 const { createGameAlerts } = require('./game-alerts.cjs');
+const { createVideoStore } = require('./video-store.cjs');
+const {
+  getVideoCatalog,
+  getVideoStreams,
+  getVideoMeta,
+} = require('./video-service.cjs');
 const {
   ServiceError,
   getScoreboard,
@@ -27,6 +33,7 @@ const isDevelopment = !app.isPackaged;
 let mainWindow = null;
 let recordsSyncStarted = false;
 let gameAlerts;
+let videoStore;
 
 app.setAppUserModelId(APP_ID);
 
@@ -273,6 +280,56 @@ ipcMain.handle('alerts:save', (event, preferences) => {
   return { ...gameAlerts.save(preferences), allowed: Notification.isSupported() };
 });
 
+ipcMain.handle('video:settings', (event) => {
+  assertTrustedSender(event);
+  return { ok: true, data: videoStore.getSettings(), meta: null };
+});
+
+ipcMain.handle('video:save-settings', (event, payload = {}) => {
+  assertTrustedSender(event);
+  try {
+    return { ok: true, data: videoStore.save(payload), meta: null };
+  } catch (error) {
+    return {
+      ok: false,
+      error: { code: 'INVALID_MANIFEST', message: error.message || 'Invalid manifest URL.' },
+    };
+  }
+});
+
+ipcMain.handle('video:catalog', async (event, payload = {}) => {
+  assertTrustedSender(event);
+  return respond(() => getVideoCatalog(videoStore.getManifestUrl(), { force: Boolean(payload.force) }));
+});
+
+ipcMain.handle('video:streams', async (event, payload = {}) => {
+  assertTrustedSender(event);
+  return respond(() =>
+    getVideoStreams(videoStore.getManifestUrl(), payload.itemId, payload.type, {
+      force: Boolean(payload.force),
+    }),
+  );
+});
+
+ipcMain.handle('video:meta', async (event, payload = {}) => {
+  assertTrustedSender(event);
+  return respond(() =>
+    getVideoMeta(videoStore.getManifestUrl(), payload.itemId, payload.type, {
+      force: Boolean(payload.force),
+    }),
+  );
+});
+
+ipcMain.handle('video:open-external', async (event, payload = {}) => {
+  assertTrustedSender(event);
+  const url = String(payload.url || '').trim();
+  if (!/^https:\/\//i.test(url)) {
+    return { ok: false, error: { code: 'INVALID_URL', message: 'Only https:// stream links can be opened externally.' } };
+  }
+  await shell.openExternal(url);
+  return { ok: true, data: { opened: true }, meta: null };
+});
+
 ipcMain.handle('window:toggle-maximize', (event) => {
   assertTrustedSender(event);
   const window = BrowserWindow.fromWebContents(event.sender);
@@ -303,8 +360,8 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
-    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-      callback(false);
+    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+      callback(permission === 'fullscreen');
     });
 
     gameAlerts = createGameAlerts(app.getPath('userData'), ({ title, body, key }) => {
@@ -316,6 +373,7 @@ if (!gotLock) {
       });
       alert.show();
     });
+    videoStore = createVideoStore(app.getPath('userData'));
     createWindow();
     void gameAlerts.start();
     if (mainWindow) {

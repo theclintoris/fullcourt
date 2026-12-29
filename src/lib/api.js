@@ -180,3 +180,27 @@ export function prefetchPlayer(playerId, seasonYear) {
   getBridge().player(String(playerId), seasonYear).catch(() => {});
   getBridge().playerGames(String(playerId), seasonYear).catch(() => {});
 }
+
+export function fetchVideoSettings() {
+  return unwrap(getBridge().video.settings());
+}
+
+export function saveVideoSettings(manifestUrl) {
+  return unwrap(getBridge().video.saveSettings({ manifestUrl }));
+}
+
+export function fetchVideoCatalog(force = false) {
+  return unwrap(getBridge().video.catalog(force));
+}
+
+export function fetchVideoStreams(itemId, type = 'sport', force = false) {
+  return unwrap(getBridge().video.streams(String(itemId), type, force));
+}
+
+export function fetchVideoMeta(itemId, type = 'sport', force = false) {
+  return unwrap(getBridge().video.meta(String(itemId), type, force));
+}
+
+export function openExternalStream(url) {
+  return unwrap(getBridge().video.openExternal(String(url)));
+}

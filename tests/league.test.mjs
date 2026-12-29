@@ -261,3 +261,128 @@ test('buildDailyLeaders ranks every category and enforces the FG% minimum', () =
   assert.equal(result.leaders.tov[0].id, 'p1');
   assert.equal(result.leaders.pts[0].gameState, 'in');
 });
+
+test('parseEspnLeagueBundle and parseEspnPlayerStats compute live ratings, era context and usage', () => {
+  const byTeamRaw = {
+    categories: [
+      { name: 'general', names: ['gamesPlayed', 'rebounds', 'avgRebounds', 'fouls', 'avgFouls'] },
+      { name: 'defensive', names: ['defensiveRebounds', 'avgDefensiveRebounds', 'steals', 'avgSteals', 'blocks', 'avgBlocks'] },
+      {
+        name: 'offensive',
+        names: [
+          'points', 'avgPoints', 'fieldGoalsMade', 'avgFieldGoalsMade', 'fieldGoalsAttempted',
+          'avgFieldGoalsAttempted', 'fieldGoalPct', 'threePointFieldGoalsMade',
+          'avgThreePointFieldGoalsMade', 'threePointFieldGoalsAttempted',
+          'avgThreePointFieldGoalsAttempted', 'threePointFieldGoalPct',
+          'freeThrowsMade', 'avgFreeThrowsMade', 'freeThrowsAttempted',
+          'avgFreeThrowsAttempted', 'freeThrowPct', 'offensiveRebounds',
+          'avgOffensiveRebounds', 'assists', 'avgAssists', 'turnovers', 'avgTurnovers',
+        ],
+      },
+    ],
+    teams: [
+      {
+        team: { id: '9', abbreviation: 'GS', displayName: 'Golden State Warriors', shortDisplayName: 'Warriors' },
+        categories: [
+          { name: 'general', displayName: 'Own General', totals: ['10', '440', '44.0', '200', '20.0'] },
+          { name: 'general', displayName: 'Opponent General', totals: ['10', '420', '42.0', '190', '19.0'] },
+          { name: 'defensive', displayName: 'Own Defensive', totals: ['330', '33.0', '80', '8.0', '50', '5.0'] },
+          { name: 'defensive', displayName: 'Opponent Defensive', totals: ['310', '31.0', '70', '7.0', '40', '4.0'] },
+          {
+            name: 'offensive',
+            displayName: 'Own Offensive',
+            totals: ['1180', '118.0', '420', '42.0', '880', '88.0', '47.7', '150', '15.0', '400', '40.0', '37.5', '190', '19.0', '230', '23.0', '82.6', '110', '11.0', '280', '28.0', '140', '14.0'],
+          },
+          {
+            name: 'offensive',
+            displayName: 'Opponent Offensive',
+            totals: ['1100', '110.0', '400', '40.0', '860', '86.0', '46.5', '120', '12.0', '350', '35.0', '34.3', '180', '18.0', '220', '22.0', '81.8', '110', '11.0', '240', '24.0', '150', '15.0'],
+          },
+        ],
+      },
+    ],
+  };
+  const standings = {
+    children: [
+      {
+        id: '2',
+        name: 'Western Conference',
+        standings: {
+          entries: [
+            {
+              team: { id: '9', abbreviation: 'GS', displayName: 'Golden State Warriors' },
+              stats: [
+                { name: 'wins', value: 7 },
+                { name: 'losses', value: 3 },
+                { name: 'winPercent', value: 0.7 },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const bundle = _internal.parseEspnLeagueBundle(byTeamRaw, standings, 2027);
+  assert.equal(bundle.source, 'ESPN');
+  assert.equal(bundle.teams.length, 1);
+  assert.equal(bundle.teams[0].abbreviation, 'GSW');
+  assert.equal(bundle.teams[0].wins, 7);
+  assert.equal(bundle.teams[0].losses, 3);
+  assert.equal(bundle.teams[0].diff, 8.0);
+  closeTo(bundle.teams[0].pace, 100.4, 0.2);
+  closeTo(bundle.teams[0].ortg, 117.5, 0.2);
+  closeTo(bundle.teams[0].drtg, 109.6, 0.2);
+  assert.equal(bundle.era.pace, bundle.teams[0].pace);
+
+  const pages = [
+    {
+      categories: [
+        { name: 'general', names: ['gamesPlayed', 'minutes', 'avgMinutes', 'rebounds', 'avgRebounds', 'fouls', 'avgFouls'] },
+        {
+          name: 'offensive',
+          names: [
+            'points', 'avgPoints', 'fieldGoalsMade', 'avgFieldGoalsMade', 'fieldGoalsAttempted',
+            'avgFieldGoalsAttempted', 'fieldGoalPct', 'threePointFieldGoalsMade',
+            'avgThreePointFieldGoalsMade', 'threePointFieldGoalsAttempted',
+            'avgThreePointFieldGoalsAttempted', 'threePointFieldGoalPct',
+            'freeThrowsMade', 'avgFreeThrowsMade', 'freeThrowsAttempted',
+            'avgFreeThrowsAttempted', 'freeThrowPct', 'assists', 'avgAssists', 'turnovers', 'avgTurnovers',
+          ],
+        },
+        { name: 'defensive', names: ['steals', 'avgSteals', 'blocks', 'avgBlocks'] },
+      ],
+      athletes: [
+        {
+          athlete: {
+            id: '3975',
+            displayName: 'Stephen Curry',
+            teamId: '9',
+            teamShortName: 'GS',
+            age: 38,
+            position: { abbreviation: 'G' },
+            headshot: { href: 'https://a.espncdn.com/i/headshots/nba/players/full/3975.png' },
+          },
+          categories: [
+            { name: 'general', totals: ['10', '330', '33.0', '48', '4.8', '18', '1.8'] },
+            {
+              name: 'offensive',
+              totals: ['280', '28.0', '95', '9.5', '200', '20.0', '47.5', '50', '5.0', '120', '12.0', '41.7', '40', '4.0', '44', '4.4', '90.9', '60', '6.0', '30', '3.0'],
+            },
+            { name: 'defensive', totals: ['12', '1.2', '3', '0.3'] },
+          ],
+        },
+      ],
+    },
+  ];
+  const players = _internal.parseEspnPlayerStats(pages, bundle);
+  assert.equal(players.length, 1);
+  assert.equal(players[0].team, 'GSW');
+  assert.equal(players[0].stats.pts, 28.0);
+  assert.equal(players[0].stats.fgPct, 47.5);
+  assert.equal(players[0].advanced.per, null);
+  assert.equal(players[0].advanced.ws, null);
+  assert.ok(players[0].advanced.tsPct > 60);
+  assert.ok(players[0].advanced.usgPct > 25);
+  assert.equal(players[0].per100Estimated, true);
+  assert.ok(players[0].per100.pts > 35);
+});

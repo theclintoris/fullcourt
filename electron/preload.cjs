@@ -7,6 +7,16 @@ const bridge = {
     settings: () => ipcRenderer.invoke('alerts:settings'),
     save: (preferences) => ipcRenderer.invoke('alerts:save', preferences),
   },
+  video: {
+    settings: () => ipcRenderer.invoke('video:settings'),
+    saveSettings: (payload) => ipcRenderer.invoke('video:save-settings', payload),
+    catalog: (force) => ipcRenderer.invoke('video:catalog', { force: Boolean(force) }),
+    streams: (itemId, type, force) =>
+      ipcRenderer.invoke('video:streams', { itemId, type, force: Boolean(force) }),
+    meta: (itemId, type, force) =>
+      ipcRenderer.invoke('video:meta', { itemId, type, force: Boolean(force) }),
+    openExternal: (url) => ipcRenderer.invoke('video:open-external', { url }),
+  },
   scoreboard: (date) => ipcRenderer.invoke('nba:scoreboard', { date: date || null }),
   game: (gameId) => ipcRenderer.invoke('nba:game', { gameId }),
   player: (playerId, seasonYear) =>

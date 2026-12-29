@@ -6,6 +6,7 @@ import {
   ListOrdered,
   Radio,
   Trophy,
+  Tv,
   Medal,
   UsersRound,
   Zap,
@@ -13,6 +14,7 @@ import {
 
 export const PAGE_ITEMS = [
   { id: 'games', label: 'Scores', icon: Radio },
+  { id: 'watch', label: 'Watch', icon: Tv },
   { id: 'daily', label: 'Daily Leaders', compactLabel: 'Leaders', icon: Zap },
   { id: 'stats', label: 'Stats', icon: BarChart3 },
   { id: 'standings', label: 'Standings', icon: ListOrdered },
