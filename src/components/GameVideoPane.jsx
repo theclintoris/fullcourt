@@ -72,6 +72,20 @@ export default function GameVideoPane({
   const { status, errorText } = useHlsStream(videoRef, activeStream, attempt, { compact: false });
   const { isFullscreen, toggleFullscreen } = useElementFullscreen(stageRef, videoRef);
 
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+      if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toggleFullscreen]);
+
   const handleReload = () => {
     setAttempt((value) => value + 1);
     if (videoGame) loadStreams(true);
@@ -218,9 +232,34 @@ export default function GameVideoPane({
               ref={videoRef}
               className="watch-video"
               controls
+              controlsList="nofullscreen"
               playsInline
               poster={videoGame.background || videoGame.poster || undefined}
             />
+            <div className="vso-stage-actions">
+              <button
+                type="button"
+                className="vso-stage-toggle"
+                onClick={(event) => { event.stopPropagation(); toggleFullscreen(); }}
+                title={isFullscreen ? 'Exit fullscreen (F)' : 'Fullscreen with stats overlay (F)'}
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen video with stats overlay'}
+              >
+                {isFullscreen ? <Minimize2 size={13} aria-hidden="true" /> : <Maximize2 size={13} aria-hidden="true" />}
+                <span>{isFullscreen ? 'Exit' : 'Full'}</span>
+              </button>
+              {game && !statsOpen ? (
+                <button
+                  type="button"
+                  className="vso-stage-toggle"
+                  onClick={(event) => { event.stopPropagation(); setStatsOpen(true); }}
+                  title="Show quick stats overlay (S)"
+                  aria-label="Show quick stats overlay"
+                >
+                  <BarChart3 size={13} aria-hidden="true" />
+                  <span>Stats</span>
+                </button>
+              ) : null}
+            </div>
             {game ? (
               <VideoStatsOverlay
                 videoGame={videoGame}
@@ -228,6 +267,7 @@ export default function GameVideoPane({
                 open={statsOpen}
                 onToggle={() => setStatsOpen((val) => !val)}
                 onClose={() => setStatsOpen(false)}
+                hideClosedToggle
                 enableShortcut
               />
             ) : null}

@@ -84,6 +84,7 @@ function restoreNativeTitle(host) {
 
 export default function StatTooltip() {
   const [tip, setTip] = useState(null);
+  const [portalRoot, setPortalRoot] = useState(() => document.body);
   const timerRef = useRef(null);
   const activeElRef = useRef(null);
   const titleHostRef = useRef(null);
@@ -157,6 +158,10 @@ export default function StatTooltip() {
     const onKeyDown = (event) => {
       if (event.key === 'Escape') hide();
     };
+    const onFullscreenChange = () => {
+      setPortalRoot(document.fullscreenElement || document.webkitFullscreenElement || document.body);
+      hide();
+    };
 
     document.addEventListener('mouseover', onPointerOver, true);
     document.addEventListener('mouseout', onPointerOut, true);
@@ -165,6 +170,8 @@ export default function StatTooltip() {
     document.addEventListener('scroll', hide, true);
     document.addEventListener('mousedown', hide, true);
     document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
     return () => {
       hide();
@@ -175,6 +182,8 @@ export default function StatTooltip() {
       document.removeEventListener('scroll', hide, true);
       document.removeEventListener('mousedown', hide, true);
       document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
     };
   }, []);
 
@@ -207,6 +216,6 @@ export default function StatTooltip() {
       <p>{info.desc}</p>
       {info.formula ? <code className="stat-tooltip-formula">{info.formula}</code> : null}
     </div>,
-    document.body,
+    portalRoot || document.body,
   );
 }

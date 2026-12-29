@@ -128,6 +128,7 @@ export default function VideoStatsOverlay({
   onToggle,
   onClose,
   compact = false,
+  hideClosedToggle = false,
   enableShortcut = false,
 }) {
   const [prefs, setPrefs] = useState(() => loadOverlayPrefs());
@@ -242,11 +243,11 @@ export default function VideoStatsOverlay({
   };
 
   if (!open) {
-    if (compact) return null;
+    if (compact || hideClosedToggle) return null;
     return (
       <button
         type="button"
-        className="vso-stage-toggle"
+        className="vso-stage-toggle vso-stage-toggle--solo"
         onClick={(event) => { event.stopPropagation(); onToggle?.(); }}
         title="Show quick stats overlay (S)"
         aria-label="Show quick stats overlay"

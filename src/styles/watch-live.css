@@ -1184,44 +1184,57 @@
    Transparent live quick-stats & box score video overlay
    ========================================================================== */
 
-.vso-stage-toggle {
+.vso-stage-actions {
   position: absolute;
   top: 12px;
   right: 12px;
-  z-index: 6;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vso-stage-toggle {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 5px 10px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 999px;
-  background: rgba(8, 12, 20, 0.54);
+  background: rgba(8, 12, 20, 0.56);
   color: #f4f7fb;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   backdrop-filter: blur(8px);
   cursor: pointer;
-  opacity: 0.72;
+  opacity: 0.78;
   transition: opacity 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.vso-stage-toggle--solo {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
 }
 
 .vso-stage-toggle:hover,
 .vso-stage-toggle:focus-visible {
   opacity: 1;
   border-color: var(--orange);
-  background: rgba(16, 22, 34, 0.78);
+  background: rgba(16, 22, 34, 0.84);
 }
 
 .vso-panel {
   position: absolute;
-  top: 12px;
+  top: 46px;
   right: 12px;
-  z-index: 8;
+  z-index: 12;
   display: flex;
   flex-direction: column;
   width: min(344px, calc(100% - 24px));
-  max-height: calc(100% - 68px);
+  max-height: calc(100% - 102px);
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 12px;
@@ -1230,6 +1243,19 @@
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(10px);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.watch-stage:fullscreen .vso-panel,
+.watch-stage:-webkit-full-screen .vso-panel {
+  top: 48px;
+  right: 16px;
+  max-height: calc(100vh - 116px);
+}
+
+.watch-stage:fullscreen .vso-stage-actions,
+.watch-stage:-webkit-full-screen .vso-stage-actions {
+  top: 12px;
+  right: 16px;
 }
 
 .vso-panel--box {

@@ -125,6 +125,15 @@ export function useElementFullscreen(targetRef, fallbackRef = null) {
   useEffect(() => {
     const onFullscreenChange = () => {
       const current = document.fullscreenElement || document.webkitFullscreenElement;
+      // If a browser/native control put only <video> into fullscreen, promote to the stage container so overlays stay visible.
+      if (current && fallbackRef && current === fallbackRef.current && targetRef.current && targetRef.current !== current) {
+        const stage = targetRef.current;
+        if (stage.requestFullscreen) {
+          stage.requestFullscreen().catch(() => {});
+        } else if (stage.webkitRequestFullscreen) {
+          stage.webkitRequestFullscreen();
+        }
+      }
       setIsFullscreen(Boolean(
         current && (current === targetRef.current || (fallbackRef && current === fallbackRef.current)),
       ));
