@@ -947,3 +947,235 @@
 .fullcourt-native .watch-game-list {
   grid-template-columns: 1fr;
 }
+
+/* ==========================================================================
+   GameDetail 50/50 split-screen (video left, live stats right)
+   ========================================================================== */
+
+.app-shell--split-watch .main-panel {
+  overflow: hidden;
+  padding: 0;
+}
+
+.game-detail--split {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  padding: 12px 16px 0;
+}
+
+.game-detail--split > .detail-toolbar {
+  flex: none;
+  margin-bottom: 10px;
+}
+
+.game-split-layout {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 12px;
+}
+
+.game-split-video {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.game-split-stats {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.game-split-stats .game-hero {
+  padding: 16px 18px 14px;
+}
+
+.game-split-stats .hero-team-logo img,
+.game-split-stats .hero-team-logo .team-logo {
+  width: 58px !important;
+  height: 58px !important;
+}
+
+.game-split-stats .hero-team-name {
+  font-size: 20px;
+}
+
+.game-split-stats .hero-score {
+  font-size: 38px;
+}
+
+.game-video-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.game-video-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-raised);
+}
+
+.game-video-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.game-video-logos {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+
+.game-video-logos span {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.game-video-title-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.game-video-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--green);
+}
+
+.game-video-title-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.game-video-head-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+
+.game-video-stage {
+  flex: 1 1 auto;
+  min-height: 220px;
+  aspect-ratio: 16 / 9;
+  max-height: 62vh;
+}
+
+.game-video-feeds {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+  overflow-y: auto;
+  max-height: 30vh;
+}
+
+.game-video-feeds-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.game-video-util-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.game-video-feed-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 7px;
+}
+
+.game-video-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 260px;
+  padding: 28px 20px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.game-video-empty h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: var(--text);
+}
+
+.game-video-empty p {
+  max-width: 360px;
+  margin: 0;
+  font-size: 13px;
+}
+
+@media (max-width: 960px) {
+  .app-shell--split-watch .main-panel {
+    overflow-y: auto;
+  }
+
+  .game-detail--split {
+    height: auto;
+    padding: 12px 12px 24px;
+  }
+
+  .game-split-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .game-split-stats {
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .game-video-pane {
+    height: auto;
+  }
+
+  .game-video-stage {
+    max-height: none;
+  }
+}

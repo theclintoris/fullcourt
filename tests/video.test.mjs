@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
+import { findMatchingVideoGame, formatStreamDetails } from '../src/lib/video-match.js';
+
 const require = createRequire(import.meta.url);
 const {
   normalizeManifestUrl,
@@ -134,4 +136,41 @@ test('extractStreamMeta handles 4K, kbps formats, and prefers title resolution o
   const channelMeta = extractStreamMeta('Leaf · SPORTSNET ONE 4K', '720p (HD) · ~4.4 Mbps · 30 fps · English');
   assert.equal(channelMeta.quality, '720p');
   assert.equal(channelMeta.qualityRank, 720);
+});
+
+test('findMatchingVideoGame matches unordered ESPN team IDs and abbreviations', () => {
+  const catalog = [
+    {
+      id: 'streamed:basketball-toronto-raptors-new-orleans-pelicans-20816',
+      name: 'Toronto Raptors vs New Orleans Pelicans',
+      teams: [
+        { espnId: '28', abbreviation: 'TOR' },
+        { espnId: '3', abbreviation: 'NOP' },
+      ],
+    },
+    {
+      id: 'streamed:basketball-phoenix-suns-golden-state-warriors-20816',
+      name: 'Phoenix Suns vs Golden State Warriors',
+      teams: [
+        { espnId: '21', abbreviation: 'PHX' },
+        { espnId: '9', abbreviation: 'GSW' },
+      ],
+    },
+  ];
+  assert.equal(
+    findMatchingVideoGame(catalog, { away: { id: '3', abbreviation: 'NO' }, home: { id: '28', abbreviation: 'TOR' } })?.id,
+    'streamed:basketball-toronto-raptors-new-orleans-pelicans-20816',
+  );
+  assert.equal(
+    findMatchingVideoGame(catalog, { away: { abbreviation: 'GS' }, home: { abbreviation: 'PHX' } })?.id,
+    'streamed:basketball-phoenix-suns-golden-state-warriors-20816',
+  );
+  assert.equal(
+    findMatchingVideoGame(catalog, { away: { id: '1', abbreviation: 'ATL' }, home: { id: '2', abbreviation: 'BOS' } }),
+    null,
+  );
+  assert.equal(
+    formatStreamDetails({ quality: '1080p', fps: 60, bitrate: '~6.3 Mbps', language: 'English' }),
+    '1080p · 60 fps · ~6.3 Mbps · English',
+  );
 });

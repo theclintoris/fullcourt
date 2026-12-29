@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Hls from 'hls.js';
 import {
   Check,
   Copy,
@@ -26,176 +25,13 @@ import {
   openExternalStream,
   saveVideoSettings,
 } from '../lib/api.js';
+import { formatStreamDetails } from '../lib/video-match.js';
+import { useElementFullscreen, useHlsStream } from '../lib/video-player.js';
 import { LeagueHeader, SourceNote } from './LeagueChrome.jsx';
 import { ErrorState, LiveDot, LoadingLabel, Skeleton, TeamLogo } from './ui.jsx';
 
 const POLL_MS = 60_000;
 const MAX_MULTIVIEW = 4;
-
-function formatStreamDetails(stream) {
-  const parts = [];
-  if (stream.quality) parts.push(stream.quality);
-  if (stream.fps) parts.push(`${stream.fps} fps`);
-  if (stream.bitrate) parts.push(stream.bitrate);
-  if (stream.language) parts.push(stream.language);
-  return parts.join(' · ') || 'Live HLS feed';
-}
-
-function useHlsStream(videoRef, stream, attempt, { compact = false } = {}) {
-  const hlsRef = useRef(null);
-  const [status, setStatus] = useState('idle');
-  const [errorText, setErrorText] = useState('');
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !stream?.url) {
-      setStatus('idle');
-      setErrorText('');
-      return undefined;
-    }
-
-    let destroyed = false;
-    let retriedNetwork = false;
-    let retriedMedia = false;
-
-    const cleanup = () => {
-      if (hlsRef.current) {
-        hlsRef.current.destroy();
-        hlsRef.current = null;
-      }
-      video.removeAttribute('src');
-      video.load();
-    };
-
-    cleanup();
-    setStatus('loading');
-    setErrorText('');
-
-    const startPlay = () => {
-      video.play().catch(() => {
-        if (!destroyed) setStatus('ready');
-      });
-    };
-
-    const onPlaying = () => {
-      if (!destroyed) {
-        setStatus('playing');
-        setErrorText('');
-      }
-    };
-    const onWaiting = () => {
-      if (!destroyed) setStatus('loading');
-    };
-    const onCanPlay = () => {
-      if (!destroyed) setStatus((prev) => (prev === 'playing' ? prev : 'ready'));
-    };
-    const onVideoError = () => {
-      if (!destroyed) {
-        setStatus('error');
-        setErrorText('This stream could not play inside the app. Try another feed or open it externally.');
-      }
-    };
-
-    video.addEventListener('playing', onPlaying);
-    video.addEventListener('waiting', onWaiting);
-    video.addEventListener('canplay', onCanPlay);
-    video.addEventListener('error', onVideoError);
-
-    if (stream.isHls && Hls.isSupported()) {
-      const hls = new Hls({
-        enableWorker: false,
-        lowLatencyMode: true,
-        backBufferLength: compact ? 10 : 30,
-        maxBufferLength: compact ? 10 : 20,
-      });
-      hlsRef.current = hls;
-
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        if (!destroyed) startPlay();
-      });
-
-      hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (destroyed || !data?.fatal) return;
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !retriedNetwork) {
-          retriedNetwork = true;
-          hls.startLoad();
-          return;
-        }
-        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !retriedMedia) {
-          retriedMedia = true;
-          hls.recoverMediaError();
-          return;
-        }
-        setStatus('error');
-        setErrorText(
-          data.details === 'manifestLoadError' || data.details === 'manifestLoadTimeOut'
-            ? 'Could not reach this feed. It may have expired — try reloading or switching feeds.'
-            : 'Playback stopped on this feed. Try another feed or open it externally.',
-        );
-        hls.destroy();
-        hlsRef.current = null;
-      });
-
-      hls.loadSource(stream.url);
-      hls.attachMedia(video);
-    } else if (!stream.isHls || video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = stream.url;
-      startPlay();
-    } else {
-      setStatus('error');
-      setErrorText('HLS video playback is not supported on this device. Open the stream in VLC or MPV.');
-    }
-
-    return () => {
-      destroyed = true;
-      video.removeEventListener('playing', onPlaying);
-      video.removeEventListener('waiting', onWaiting);
-      video.removeEventListener('canplay', onCanPlay);
-      video.removeEventListener('error', onVideoError);
-      cleanup();
-    };
-  }, [videoRef, stream?.url, stream?.isHls, attempt, compact]);
-
-  return { status, errorText };
-}
-
-function useElementFullscreen(targetRef, fallbackRef = null) {
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  useEffect(() => {
-    const onFullscreenChange = () => {
-      const current = document.fullscreenElement || document.webkitFullscreenElement;
-      setIsFullscreen(Boolean(
-        current && (current === targetRef.current || (fallbackRef && current === fallbackRef.current)),
-      ));
-    };
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-      document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
-    };
-  }, [targetRef, fallbackRef]);
-
-  const toggleFullscreen = useCallback(async () => {
-    const current = document.fullscreenElement || document.webkitFullscreenElement;
-    try {
-      if (current) {
-        if (document.exitFullscreen) await document.exitFullscreen();
-        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
-      } else {
-        const target = targetRef.current || fallbackRef?.current;
-        if (target?.requestFullscreen) await target.requestFullscreen();
-        else if (target?.webkitRequestFullscreen) await target.webkitRequestFullscreen();
-        else if (fallbackRef?.current?.webkitEnterFullscreen) fallbackRef.current.webkitEnterFullscreen();
-      }
-    } catch {
-      // Ignore fullscreen rejections if blocked by platform policy.
-    }
-  }, [targetRef, fallbackRef]);
-
-  return { isFullscreen, toggleFullscreen };
-}
 
 function StreamPlayer({ game, stream, meta, onRetry, onNextFeed, hasNextFeed, onCopyUrl, copied }) {
   const stageRef = useRef(null);

@@ -58,6 +58,7 @@ export default function App() {
   const [dailyDate, setDailyDate] = useState(() => nbaTodayKey());
   const [leagueSeason, setLeagueSeason] = useState(() => currentSeasonYear());
   const [selectedGameId, setSelectedGameId] = useState(null);
+  const [watchSplitOpen, setWatchSplitOpen] = useState(false);
   const [playerId, setPlayerId] = useState(null);
   const [profilePlayer, setProfilePlayer] = useState(null);
   const [filter, setFilter] = useState('all');
@@ -113,6 +114,7 @@ export default function App() {
     if (!nextDate || nextDate === dateKey) return;
     setDateKey(nextDate);
     setSelectedGameId(null);
+    setWatchSplitOpen(false);
     setPlayerId(null);
   };
 
@@ -120,6 +122,7 @@ export default function App() {
     setPage('games');
     setDateKey(nbaTodayKey());
     setSelectedGameId(null);
+    setWatchSplitOpen(false);
     setPlayerId(null);
     setFilter('all');
   };
@@ -127,12 +130,14 @@ export default function App() {
   const handleNavigate = (nextPage) => {
     setPlayerId(null);
     setSelectedGameId(null);
+    setWatchSplitOpen(false);
     setPage(nextPage);
   };
 
   const handleOpenGame = (gameId) => {
     setPage('games');
     setSelectedGameId(String(gameId));
+    setWatchSplitOpen(false);
     setPlayerId(null);
   };
 
@@ -140,11 +145,13 @@ export default function App() {
     setDateKey(dailyDate);
     setPage('games');
     setSelectedGameId(String(gameId));
+    setWatchSplitOpen(false);
     setPlayerId(null);
   };
 
   const handleBack = () => {
     setSelectedGameId(null);
+    setWatchSplitOpen(false);
     setPlayerId(null);
     refresh();
   };
@@ -231,6 +238,8 @@ export default function App() {
           onRefresh={refreshGame}
           onBack={handleBack}
           onOpenPlayer={(id) => setProfilePlayer({ espnId: String(id) })}
+          onWatchSplitChange={setWatchSplitOpen}
+          onOpenWatchTab={() => handleNavigate('watch')}
         />
       );
     }
@@ -259,6 +268,7 @@ export default function App() {
         'app-shell',
         page !== 'games' ? 'app-shell--league' : '',
         selectedGameId ? 'app-shell--detail' : '',
+        selectedGameId && watchSplitOpen ? 'app-shell--split-watch' : '',
         playerId ? 'app-shell--drawer-open' : '',
       ].filter(Boolean).join(' ')}
     >
@@ -282,7 +292,7 @@ export default function App() {
       ) : null}
 
       <div className={`app-body ${page !== 'games' ? 'app-body--league' : ''}`}>
-        {page === 'games' ? (
+        {page === 'games' && !(selectedGameId && watchSplitOpen) ? (
           <Sidebar
             dateKey={dateKey}
             onDateChange={handleDateChange}

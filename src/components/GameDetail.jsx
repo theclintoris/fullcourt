@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   Clock3,
-  ExternalLink,
   MapPin,
   Play,
   Trophy,
   Tv,
   Users,
+  X,
 } from 'lucide-react';
+import { fetchVideoCatalog, fetchVideoSettings } from '../lib/api.js';
+import { findMatchingVideoGame } from '../lib/video-match.js';
 import {
   formatMonthDay,
   formatTipTime,
@@ -32,13 +34,14 @@ import {
   EmptyState,
   ErrorState,
   LiveDot,
+  LoadingLabel,
   RefreshButton,
   Skeleton,
   Tabs,
   TeamLogo,
 } from './ui.jsx';
 
-const LEAGUE_PASS_URL = 'https://www.nba.com/league-pass';
+const GameVideoPane = lazy(() => import('./GameVideoPane.jsx'));
 
 function venueLabel(game) {
   const venue = game?.venue;
@@ -284,11 +287,56 @@ export default function GameDetail({
   onRefresh,
   onBack,
   onOpenPlayer,
+  onWatchSplitChange,
+  onOpenWatchTab,
 }) {
   const [tab, setTab] = useState('box');
+  const [splitWatch, setSplitWatch] = useState(false);
+  const [videoConfigured, setVideoConfigured] = useState(false);
+  const [videoCatalog, setVideoCatalog] = useState(null);
+  const [videoLookupLoading, setVideoLookupLoading] = useState(false);
+  const [videoLookupError, setVideoLookupError] = useState(null);
   const displayGame = game || previewGame;
 
   const analytics = useMemo(() => (game ? buildGameAnalytics(game) : null), [game]);
+
+  const checkVideoCatalog = useCallback(async (force = false) => {
+    setVideoLookupLoading(true);
+    setVideoLookupError(null);
+    try {
+      const { data: settings } = await fetchVideoSettings();
+      const configured = Boolean(settings?.configured);
+      setVideoConfigured(configured);
+      if (!configured) {
+        setVideoCatalog([]);
+        return;
+      }
+      const { data } = await fetchVideoCatalog(force);
+      setVideoCatalog(data?.games || []);
+    } catch (err) {
+      setVideoLookupError(err);
+    } finally {
+      setVideoLookupLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!displayGame?.away || !displayGame?.home) return;
+    checkVideoCatalog(false);
+  }, [gameId, displayGame?.away?.id, displayGame?.home?.id, checkVideoCatalog]);
+
+  useEffect(() => {
+    onWatchSplitChange?.(splitWatch);
+  }, [splitWatch, onWatchSplitChange]);
+
+  useEffect(() => () => {
+    onWatchSplitChange?.(false);
+  }, [onWatchSplitChange]);
+
+  const matchedVideoGame = useMemo(
+    () => findMatchingVideoGame(videoCatalog || [], displayGame),
+    [videoCatalog, displayGame],
+  );
 
   if (loading && !displayGame) return <DetailSkeleton />;
 
@@ -317,35 +365,17 @@ export default function GameDetail({
   const gameReady = Boolean(game);
   const hasBoxScore = Boolean(game?.players?.length);
 
-  return (
-    <div className="game-detail">
-      <div className="detail-toolbar">
-        <BackButton onClick={onBack} label="Back to slate" />
-        <div className="detail-toolbar-right">
-          <span className="detail-updated">
-            {loading && !game
-              ? 'Loading game…'
-              : meta?.fetchedAt
-                ? `Updated ${formatUpdatedTime(meta.fetchedAt)}`
-                : 'Live game data'}
-            {meta?.stale ? ' · cached' : ''}
-          </span>
-          <a
-            className="button button--ghost button--small watch-button"
-            href={LEAGUE_PASS_URL}
-            target="_blank"
-            rel="noreferrer"
-            title="Open NBA League Pass in your browser"
-            aria-label={`Open NBA League Pass to watch ${teamName(displayGame.away, true)} vs ${teamName(displayGame.home, true)}`}
-          >
-            <Play size={13} fill="currentColor" aria-hidden="true" />
-            Watch on League Pass
-            <ExternalLink size={11} aria-hidden="true" />
-          </a>
-          <RefreshButton onClick={onRefresh} refreshing={refreshing} label="Refresh game" />
-        </div>
-      </div>
+  const handleToggleSplitWatch = () => {
+    if (!splitWatch) {
+      setSplitWatch(true);
+      checkVideoCatalog(false);
+    } else {
+      setSplitWatch(false);
+    }
+  };
 
+  const statsContent = (
+    <>
       {error && displayGame ? (
         <div className="data-banner" role="status">
           <span>Showing the last available game snapshot. Refresh failed.</span>
@@ -412,6 +442,68 @@ export default function GameDetail({
         <span>FullCourt game center</span>
         <span>Box score and play-by-play via ESPN · advanced metrics computed from the game data</span>
       </footer>
+    </>
+  );
+
+  return (
+    <div className={`game-detail ${splitWatch ? 'game-detail--split' : ''}`}>
+      <div className="detail-toolbar">
+        <BackButton onClick={onBack} label="Back to slate" />
+        <div className="detail-toolbar-right">
+          <span className="detail-updated">
+            {loading && !game
+              ? 'Loading game…'
+              : meta?.fetchedAt
+                ? `Updated ${formatUpdatedTime(meta.fetchedAt)}`
+                : 'Live game data'}
+            {meta?.stale ? ' · cached' : ''}
+          </span>
+          <button
+            type="button"
+            className={`button button--small watch-button ${splitWatch || matchedVideoGame ? 'button--primary' : 'button--ghost'}`}
+            onClick={handleToggleSplitWatch}
+            aria-pressed={splitWatch}
+            aria-label={splitWatch
+              ? 'Close split-screen video'
+              : `Watch ${teamName(displayGame.away, true)} vs ${teamName(displayGame.home, true)} live beside stats`}
+          >
+            {splitWatch ? (
+              <>
+                <X size={13} aria-hidden="true" />
+                Close video
+              </>
+            ) : (
+              <>
+                {matchedVideoGame ? <LiveDot /> : <Play size={13} fill="currentColor" aria-hidden="true" />}
+                {matchedVideoGame ? 'Watch live' : 'Check stream'}
+              </>
+            )}
+          </button>
+          <RefreshButton onClick={onRefresh} refreshing={refreshing} label="Refresh game" />
+        </div>
+      </div>
+
+      {splitWatch ? (
+        <div className="game-split-layout">
+          <div className="game-split-video">
+            <Suspense fallback={<div className="game-video-empty"><LoadingLabel>Loading video player…</LoadingLabel></div>}>
+              <GameVideoPane
+                game={displayGame}
+                videoGame={matchedVideoGame}
+                configured={videoConfigured}
+                lookupLoading={videoLookupLoading}
+                lookupError={videoLookupError}
+                onRetryLookup={() => checkVideoCatalog(true)}
+                onClose={() => setSplitWatch(false)}
+                onOpenWatchTab={onOpenWatchTab}
+              />
+            </Suspense>
+          </div>
+          <div className="game-split-stats">
+            {statsContent}
+          </div>
+        </div>
+      ) : statsContent}
     </div>
   );
 }
