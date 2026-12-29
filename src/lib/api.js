@@ -71,6 +71,10 @@ export function fetchTeamStats(seasonYear) {
   return unwrap(getBridge().teamStats(seasonYear));
 }
 
+export function fetchTeamPeriodStats(seasonYear, period) {
+  return unwrap(getBridge().teamPeriodStats(seasonYear, period));
+}
+
 export function fetchPlayerStats(seasonYear) {
   return unwrap(getBridge().playerStats(seasonYear));
 }

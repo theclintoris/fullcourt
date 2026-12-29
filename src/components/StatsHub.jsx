@@ -22,6 +22,20 @@ import {
   timePeriodLabel,
 } from '../lib/player-views.js';
 import {
+  EMPTY_TEAM_FILTERS,
+  TEAM_CONFERENCES,
+  TEAM_DIVISIONS,
+  TEAM_FILTER_DEFS,
+  TEAM_FILTER_GROUPS,
+  TEAM_STAT_MODES,
+  buildTeamCsv,
+  buildTeamFilterPresets,
+  countActiveTeamFilters,
+  filterTeams,
+  getActiveTeamFilterChips,
+  summarizeTeamCohort,
+} from '../lib/team-filters.js';
+import {
   EMPTY_PLAYER_FILTERS,
   FILTER_GROUPS,
   MIN_GP_OPTIONS,
@@ -32,7 +46,11 @@ import {
   getActiveFilterChips,
   withDerivedPlayerStats,
 } from '../lib/player-filters.js';
-import { fetchPlayedWinRates, fetchPlayerPeriodStats } from '../lib/api.js';
+import {
+  fetchPlayedWinRates,
+  fetchPlayerPeriodStats,
+  fetchTeamPeriodStats,
+} from '../lib/api.js';
 import { usePlayerStats, useTeamStats } from '../hooks/useLeagueData.js';
 import { useStandings } from '../hooks/useLeagueData.js';
 import { teamWinRates } from '../lib/team-win-rates.js';
@@ -107,28 +125,198 @@ function EraContext({ era, seasonLabel }) {
   );
 }
 
-function TeamStatsView({ seasonYear }) {
-  const { data, meta, loading, refreshing, error, refresh } = useTeamStats(seasonYear);
-  const [search, setSearch] = useState('');
-  const [sort, setSort] = useState({ key: 'winPct', direction: 'desc' });
+function signedDecimal(value, digits = 1, suffix = '') {
+  if (value == null || !Number.isFinite(value)) return '—';
+  return `${value > 0 ? '+' : ''}${formatDecimal(value, digits)}${suffix}`;
+}
 
-  const columns = [
-    {
-      id: 'displayName',
-      label: 'Team',
-      accessor: (team) => team.displayName,
-      defaultDirection: 'asc',
-    },
+function recordWinSort(record) {
+  const match = String(record || '').trim().match(/^(\d+)\s*-\s*(\d+)$/);
+  if (!match) return null;
+  const w = Number.parseInt(match[1], 10);
+  const l = Number.parseInt(match[2], 10);
+  return w + l > 0 ? w / (w + l) : null;
+}
+
+function streakSortValue(streak) {
+  const match = String(streak || '').trim().match(/^([WL])(\d+)$/i);
+  if (!match) return null;
+  const count = Number.parseInt(match[2], 10);
+  return match[1].toUpperCase() === 'W' ? count : -count;
+}
+
+function teamColumnsForMode(mode) {
+  const teamCol = {
+    id: 'displayName',
+    label: 'Team',
+    accessor: (team) => team.displayName,
+    defaultDirection: 'asc',
+  };
+  const recordCols = [
+    teamCol,
     { id: 'wins', label: 'W', accessor: (team) => team.wins, format: (team) => formatNumber(team.wins) },
     { id: 'losses', label: 'L', accessor: (team) => team.losses, format: (team) => formatNumber(team.losses) },
-    { id: 'winPct', label: 'Win%', accessor: (team) => team.winPct, format: (team) => formatDecimal(team.winPct * 100, 1) },
+    {
+      id: 'winPct',
+      label: 'Win%',
+      accessor: (team) => team.winPct,
+      format: (team) => (team.winPct != null ? formatDecimal(team.winPct * 100, 1) : '—'),
+    },
+  ];
+  const pythCol = {
+    id: 'pythWinPct',
+    label: 'Pyth%',
+    accessor: (team) => team.pythWinPct,
+    format: (team) => formatPercent(team.pythWinPct),
+    title: (team) => (team.expWins != null && team.expLosses != null ? `Expected ${team.expWins}-${team.expLosses}` : undefined),
+  };
+  const luckCol = {
+    id: 'luck',
+    label: 'Luck',
+    accessor: (team) => team.luck,
+    format: (team) => signedDecimal(team.luck, 1, '%'),
+    highlight: true,
+    title: () => 'Actual Win% minus Pythagorean expected Win%',
+  };
+  const diffCol = {
+    id: 'diff',
+    label: 'DIFF',
+    accessor: (team) => team.diff,
+    format: (team) => signedDecimal(team.diff),
+    highlight: true,
+  };
+  const netCol = {
+    id: 'netRtg',
+    label: 'NET',
+    accessor: (team) => team.netRtg,
+    format: (team) => signedDecimal(team.netRtg),
+    highlight: true,
+  };
+
+  if (mode === 'fourFactors') {
+    return [
+      ...recordCols,
+      { id: 'ortg', label: 'ORtg', accessor: (team) => team.ortg, format: (team) => cellNumber(team.ortg) },
+      { id: 'drtg', label: 'DRtg', accessor: (team) => team.drtg, format: (team) => cellNumber(team.drtg), invert: true },
+      netCol,
+      { id: 'efgPct', label: 'eFG%', accessor: (team) => team.efgPct, format: (team) => formatPercent(team.efgPct) },
+      { id: 'tovPct', label: 'TOV%', accessor: (team) => team.tovPct, format: (team) => formatPercent(team.tovPct), invert: true },
+      { id: 'orbPct', label: 'ORB%', accessor: (team) => team.orbPct, format: (team) => formatPercent(team.orbPct) },
+      { id: 'ftr', label: 'FTr', accessor: (team) => team.ftr, format: (team) => formatPercent(team.ftr) },
+      { id: 'oppEfgPct', label: 'Opp eFG%', accessor: (team) => team.oppEfgPct, format: (team) => formatPercent(team.oppEfgPct), invert: true },
+      { id: 'oppTovPct', label: 'Opp TOV%', accessor: (team) => team.oppTovPct, format: (team) => formatPercent(team.oppTovPct) },
+      { id: 'drbPct', label: 'DRB%', accessor: (team) => team.drbPct, format: (team) => formatPercent(team.drbPct) },
+      { id: 'oppFtr', label: 'Opp FTr', accessor: (team) => team.oppFtr, format: (team) => formatPercent(team.oppFtr), invert: true },
+      { id: 'oppTsPct', label: 'Opp TS%', accessor: (team) => team.oppTsPct, format: (team) => formatPercent(team.oppTsPct), invert: true },
+      { id: 'oppThreePtAr', label: 'Opp 3PAr', accessor: (team) => team.oppThreePtAr, format: (team) => formatPercent(team.oppThreePtAr) },
+    ];
+  }
+
+  if (mode === 'offense') {
+    return [
+      teamCol,
+      { id: 'wins', label: 'W', accessor: (team) => team.wins, format: (team) => formatNumber(team.wins) },
+      { id: 'ortg', label: 'ORtg', accessor: (team) => team.ortg, format: (team) => cellNumber(team.ortg) },
+      { id: 'pace', label: 'PACE', accessor: (team) => team.pace, format: (team) => cellNumber(team.pace) },
+      { id: 'ppg', label: 'PPG', accessor: (team) => team.ppg, format: (team) => cellNumber(team.ppg) },
+      { id: 'fgPct', label: 'FG%', accessor: (team) => team.stats?.fgPct, format: (team) => formatPercent(team.stats?.fgPct) },
+      { id: 'tpPct', label: '3P%', accessor: (team) => team.stats?.tpPct, format: (team) => formatPercent(team.stats?.tpPct) },
+      { id: 'threePtAr', label: '3PAr', accessor: (team) => team.threePtAr, format: (team) => formatPercent(team.threePtAr) },
+      { id: 'twoPtPct', label: '2P%', accessor: (team) => team.stats?.twoPtPct, format: (team) => formatPercent(team.stats?.twoPtPct) },
+      { id: 'ftPct', label: 'FT%', accessor: (team) => team.stats?.ftPct, format: (team) => formatPercent(team.stats?.ftPct) },
+      { id: 'ftr', label: 'FTr', accessor: (team) => team.ftr, format: (team) => formatPercent(team.ftr) },
+      { id: 'efgPct', label: 'eFG%', accessor: (team) => team.efgPct, format: (team) => formatPercent(team.efgPct) },
+      { id: 'tsPct', label: 'TS%', accessor: (team) => team.tsPct, format: (team) => formatPercent(team.tsPct) },
+      { id: 'ast', label: 'AST', accessor: (team) => team.stats?.ast, format: (team) => cellNumber(team.stats?.ast) },
+      { id: 'astPct', label: 'AST%', accessor: (team) => team.astPct, format: (team) => formatPercent(team.astPct) },
+      { id: 'tov', label: 'TOV', accessor: (team) => team.stats?.tov, format: (team) => cellNumber(team.stats?.tov), invert: true },
+      { id: 'tovPct', label: 'TOV%', accessor: (team) => team.tovPct, format: (team) => formatPercent(team.tovPct), invert: true },
+      { id: 'astToRatio', label: 'AST/TO', accessor: (team) => team.astToRatio, format: (team) => cellNumber(team.astToRatio, 2) },
+      { id: 'oreb', label: 'ORB', accessor: (team) => team.stats?.oreb, format: (team) => cellNumber(team.stats?.oreb) },
+      { id: 'orbPct', label: 'ORB%', accessor: (team) => team.orbPct, format: (team) => formatPercent(team.orbPct) },
+      { id: 'ptsPerShot', label: 'PTS/FGA', accessor: (team) => team.ptsPerShot, format: (team) => cellNumber(team.ptsPerShot, 2) },
+    ];
+  }
+
+  if (mode === 'defense') {
+    return [
+      teamCol,
+      { id: 'wins', label: 'W', accessor: (team) => team.wins, format: (team) => formatNumber(team.wins) },
+      { id: 'drtg', label: 'DRtg', accessor: (team) => team.drtg, format: (team) => cellNumber(team.drtg), invert: true },
+      { id: 'oppPpg', label: 'OPP', accessor: (team) => team.oppPpg, format: (team) => cellNumber(team.oppPpg), invert: true },
+      { id: 'oppFgPct', label: 'Opp FG%', accessor: (team) => team.oppStats?.fgPct, format: (team) => formatPercent(team.oppStats?.fgPct), invert: true },
+      { id: 'oppTpPct', label: 'Opp 3P%', accessor: (team) => team.oppStats?.tpPct, format: (team) => formatPercent(team.oppStats?.tpPct), invert: true },
+      { id: 'oppThreePtAr', label: 'Opp 3PAr', accessor: (team) => team.oppThreePtAr, format: (team) => formatPercent(team.oppThreePtAr) },
+      { id: 'oppEfgPct', label: 'Opp eFG%', accessor: (team) => team.oppEfgPct, format: (team) => formatPercent(team.oppEfgPct), invert: true },
+      { id: 'oppTsPct', label: 'Opp TS%', accessor: (team) => team.oppTsPct, format: (team) => formatPercent(team.oppTsPct), invert: true },
+      { id: 'oppFtr', label: 'Opp FTr', accessor: (team) => team.oppFtr, format: (team) => formatPercent(team.oppFtr), invert: true },
+      { id: 'oppTov', label: 'Opp TOV', accessor: (team) => team.oppStats?.tov, format: (team) => cellNumber(team.oppStats?.tov) },
+      { id: 'oppTovPct', label: 'Opp TOV%', accessor: (team) => team.oppTovPct, format: (team) => formatPercent(team.oppTovPct) },
+      { id: 'dreb', label: 'DRB', accessor: (team) => team.stats?.dreb, format: (team) => cellNumber(team.stats?.dreb) },
+      { id: 'drbPct', label: 'DRB%', accessor: (team) => team.drbPct, format: (team) => formatPercent(team.drbPct) },
+      { id: 'rebDiff', label: 'REB+/-', accessor: (team) => team.rebDiff, format: (team) => signedDecimal(team.rebDiff), highlight: true },
+      { id: 'tovDiff', label: 'TOV+/-', accessor: (team) => team.tovDiff, format: (team) => signedDecimal(team.tovDiff), highlight: true },
+      { id: 'stl', label: 'STL', accessor: (team) => team.stats?.stl, format: (team) => cellNumber(team.stats?.stl) },
+      { id: 'stlPct', label: 'STL%', accessor: (team) => team.stlPct, format: (team) => formatPercent(team.stlPct) },
+      { id: 'blk', label: 'BLK', accessor: (team) => team.stats?.blk, format: (team) => cellNumber(team.stats?.blk) },
+      { id: 'blkPct', label: 'BLK%', accessor: (team) => team.blkPct, format: (team) => formatPercent(team.blkPct) },
+      { id: 'stocks', label: 'STK', accessor: (team) => team.stocks, format: (team) => cellNumber(team.stocks) },
+    ];
+  }
+
+  if (mode === 'shooting') {
+    return [
+      teamCol,
+      { id: 'fgm', label: 'FGM', accessor: (team) => team.stats?.fgm, format: (team) => cellNumber(team.stats?.fgm) },
+      { id: 'fga', label: 'FGA', accessor: (team) => team.stats?.fga, format: (team) => cellNumber(team.stats?.fga) },
+      { id: 'fgPct', label: 'FG%', accessor: (team) => team.stats?.fgPct, format: (team) => formatPercent(team.stats?.fgPct) },
+      { id: 'twoPm', label: '2PM', accessor: (team) => team.stats?.twoPm, format: (team) => cellNumber(team.stats?.twoPm) },
+      { id: 'twoPa', label: '2PA', accessor: (team) => team.stats?.twoPa, format: (team) => cellNumber(team.stats?.twoPa) },
+      { id: 'twoPtPct', label: '2P%', accessor: (team) => team.stats?.twoPtPct, format: (team) => formatPercent(team.stats?.twoPtPct) },
+      { id: 'tpm', label: '3PM', accessor: (team) => team.stats?.tpm, format: (team) => cellNumber(team.stats?.tpm) },
+      { id: 'tpa', label: '3PA', accessor: (team) => team.stats?.tpa, format: (team) => cellNumber(team.stats?.tpa) },
+      { id: 'tpPct', label: '3P%', accessor: (team) => team.stats?.tpPct, format: (team) => formatPercent(team.stats?.tpPct) },
+      { id: 'threePtAr', label: '3PAr', accessor: (team) => team.threePtAr, format: (team) => formatPercent(team.threePtAr) },
+      { id: 'ftm', label: 'FTM', accessor: (team) => team.stats?.ftm, format: (team) => cellNumber(team.stats?.ftm) },
+      { id: 'fta', label: 'FTA', accessor: (team) => team.stats?.fta, format: (team) => cellNumber(team.stats?.fta) },
+      { id: 'ftPct', label: 'FT%', accessor: (team) => team.stats?.ftPct, format: (team) => formatPercent(team.stats?.ftPct) },
+      { id: 'ftr', label: 'FTr', accessor: (team) => team.ftr, format: (team) => formatPercent(team.ftr) },
+      { id: 'efgPct', label: 'eFG%', accessor: (team) => team.efgPct, format: (team) => formatPercent(team.efgPct) },
+      { id: 'tsPct', label: 'TS%', accessor: (team) => team.tsPct, format: (team) => formatPercent(team.tsPct) },
+      { id: 'ptsPerShot', label: 'PTS/FGA', accessor: (team) => team.ptsPerShot, format: (team) => cellNumber(team.ptsPerShot, 2) },
+    ];
+  }
+
+  if (mode === 'splits') {
+    return [
+      ...recordCols,
+      { id: 'confName', label: 'Conf', defaultDirection: 'asc', accessor: (team) => team.confName || '', format: (team) => team.confName || '—' },
+      { id: 'divisionName', label: 'Division', defaultDirection: 'asc', accessor: (team) => team.divisionName || '', format: (team) => team.divisionName || '—' },
+      { id: 'homeWinPct', label: 'Home', accessor: (team) => team.homeWinPct, format: (team) => team.home || '—' },
+      { id: 'roadWinPct', label: 'Road', accessor: (team) => team.roadWinPct, format: (team) => team.road || '—' },
+      { id: 'conferenceRecord', label: 'vs Conf', accessor: (team) => recordWinSort(team.conferenceRecord), format: (team) => team.conferenceRecord || '—' },
+      { id: 'divisionRecord', label: 'vs Div', accessor: (team) => recordWinSort(team.divisionRecord), format: (team) => team.divisionRecord || '—' },
+      { id: 'lastTenWinPct', label: 'Last 10', accessor: (team) => team.lastTenWinPct, format: (team) => team.lastTen || '—' },
+      { id: 'streak', label: 'Streak', accessor: (team) => streakSortValue(team.streak), format: (team) => team.streak || '—' },
+      { id: 'ppg', label: 'PPG', accessor: (team) => team.ppg, format: (team) => cellNumber(team.ppg) },
+      { id: 'oppPpg', label: 'OPP', accessor: (team) => team.oppPpg, format: (team) => cellNumber(team.oppPpg), invert: true },
+      diffCol,
+      pythCol,
+      luckCol,
+    ];
+  }
+
+  return [
+    ...recordCols,
     { id: 'ppg', label: 'PPG', accessor: (team) => team.ppg, format: (team) => cellNumber(team.ppg) },
-    { id: 'oppPpg', label: 'OPP', accessor: (team) => team.oppPpg, format: (team) => cellNumber(team.oppPpg) },
-    { id: 'diff', label: 'DIFF', accessor: (team) => team.diff, format: (team) => `${team.diff > 0 ? '+' : ''}${cellNumber(team.diff)}` },
+    { id: 'oppPpg', label: 'OPP', accessor: (team) => team.oppPpg, format: (team) => cellNumber(team.oppPpg), invert: true },
+    diffCol,
     { id: 'ortg', label: 'ORtg', accessor: (team) => team.ortg, format: (team) => cellNumber(team.ortg) },
     { id: 'drtg', label: 'DRtg', accessor: (team) => team.drtg, format: (team) => cellNumber(team.drtg), invert: true },
-    { id: 'netRtg', label: 'NET', accessor: (team) => team.netRtg, format: (team) => `${team.netRtg > 0 ? '+' : ''}${cellNumber(team.netRtg)}` },
+    netCol,
     { id: 'pace', label: 'PACE', accessor: (team) => team.pace, format: (team) => cellNumber(team.pace) },
+    pythCol,
+    luckCol,
     { id: 'tsPct', label: 'TS%', accessor: (team) => team.tsPct, format: (team) => formatPercent(team.tsPct) },
     { id: 'efgPct', label: 'eFG%', accessor: (team) => team.efgPct, format: (team) => formatPercent(team.efgPct) },
     { id: 'threePtAr', label: '3PAr', accessor: (team) => team.threePtAr, format: (team) => formatPercent(team.threePtAr) },
@@ -137,14 +325,130 @@ function TeamStatsView({ seasonYear }) {
     { id: 'ast', label: 'AST', accessor: (team) => team.stats?.ast, format: (team) => cellNumber(team.stats?.ast) },
     { id: 'tov', label: 'TOV', accessor: (team) => team.stats?.tov, format: (team) => cellNumber(team.stats?.tov), invert: true },
   ];
+}
+
+function TeamStatsView({ seasonYear }) {
+  const { data, meta, loading, refreshing, error, refresh } = useTeamStats(seasonYear);
+  const [search, setSearch] = useState('');
+  const [conference, setConference] = useState('ALL');
+  const [division, setDivision] = useState('ALL');
+  const [period, setPeriod] = useState('season');
+  const [periodMap, setPeriodMap] = useState({});
+  const [periodLoading, setPeriodLoading] = useState(false);
+  const [teamView, setTeamView] = useState('overview');
+  const [statFilters, setStatFilters] = useState(() => ({ ...EMPTY_TEAM_FILTERS }));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sort, setSort] = useState({ key: 'winPct', direction: 'desc' });
+
+  const isEspnSource = data?.source === 'ESPN';
+  const isSubPeriod = period !== 'season';
+  const activePeriodLabel = timePeriodLabel(period);
+  const columns = useMemo(() => teamColumnsForMode(teamView), [teamView]);
+
+  useEffect(() => {
+    setPeriodMap({});
+    if (!isSubPeriod || !isEspnSource) {
+      setPeriodLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setPeriodLoading(true);
+    fetchTeamPeriodStats(seasonYear, period)
+      .then(({ data: payload }) => {
+        if (!cancelled) setPeriodMap(payload?.stats || {});
+      })
+      .catch(() => {
+        if (!cancelled) setPeriodMap({});
+      })
+      .finally(() => {
+        if (!cancelled) setPeriodLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [isSubPeriod, isEspnSource, period, seasonYear]);
+
+  useEffect(() => {
+    if (!isEspnSource && period !== 'season') setPeriod('season');
+  }, [isEspnSource, period]);
+
+  useEffect(() => {
+    if (!isSubPeriod) return;
+    setStatFilters((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const def of TEAM_FILTER_DEFS) {
+        if (def.fullSeasonOnly && next[def.id]) {
+          next[def.id] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [isSubPeriod]);
+
+  const baseTeams = useMemo(() => {
+    const raw = data?.teams || [];
+    if (!isSubPeriod || !isEspnSource) return raw;
+    return raw
+      .map((team) => {
+        const p = periodMap[team.abbreviation];
+        if (!p) return null;
+        return {
+          ...team,
+          wins: p.wins,
+          losses: p.losses,
+          gamesPlayed: p.gamesPlayed,
+          record: p.record,
+          winPct: p.winPct,
+          ppg: p.ppg,
+          oppPpg: p.oppPpg,
+          diff: p.diff,
+          pythWinPct: p.pythWinPct,
+          luck: p.luck,
+          expWins: p.expWins,
+          expLosses: p.expLosses,
+          streak: p.streak,
+          ortg: null,
+          drtg: null,
+          netRtg: null,
+          pace: null,
+          tsPct: null,
+          efgPct: null,
+          threePtAr: null,
+          ftr: null,
+          tovPct: null,
+          orbPct: null,
+          drbPct: null,
+          oppEfgPct: null,
+          oppTsPct: null,
+          oppTovPct: null,
+          oppFtr: null,
+          oppThreePtAr: null,
+          astPct: null,
+          astToRatio: null,
+          stlPct: null,
+          blkPct: null,
+          stocks: null,
+          ptsPerShot: null,
+          tovDiff: null,
+          rebDiff: null,
+          pfDiff: null,
+          oppStats: {},
+          stats: {},
+        };
+      })
+      .filter(Boolean);
+  }, [data, isSubPeriod, isEspnSource, periodMap]);
 
   const teams = useMemo(() => {
-    const filtered = (data?.teams || []).filter((team) =>
-      !search || `${team.displayName} ${team.abbreviation}`.toLowerCase().includes(search.toLowerCase()),
-    );
+    const list = filterTeams(baseTeams, {
+      search,
+      conference,
+      division,
+      filters: statFilters,
+    });
     const column = columns.find((entry) => entry.id === sort.key);
-    if (!column?.accessor) return filtered;
-    return filtered.sort((a, b) => {
+    if (!column?.accessor) return list;
+    return [...list].sort((a, b) => {
       const aValue = column.accessor(a);
       const bValue = column.accessor(b);
       if (aValue == null && bValue == null) return 0;
@@ -154,9 +458,53 @@ function TeamStatsView({ seasonYear }) {
       if (typeof aValue === 'string') return aValue.localeCompare(bValue) * direction;
       return (aValue - bValue) * direction;
     });
-  }, [data, search, sort]);
+  }, [baseTeams, search, conference, division, statFilters, columns, sort]);
 
+  const presets = useMemo(() => buildTeamFilterPresets({ isSubPeriod }), [isSubPeriod]);
+  const activeFilterCount = useMemo(() => countActiveTeamFilters(statFilters), [statFilters]);
+  const activeChips = useMemo(() => getActiveTeamFilterChips(statFilters), [statFilters]);
+  const cohortSummary = useMemo(() => summarizeTeamCohort(teams), [teams]);
+  const hasAnyFilter = Boolean(search.trim()) || conference !== 'ALL' || division !== 'ALL' || period !== 'season' || activeFilterCount > 0;
   const sortColumn = columns.find((column) => column.id === sort.key) || columns[0];
+
+  const updateFilter = (id, value) => {
+    setStatFilters((prev) => ({ ...prev, [id]: value }));
+  };
+
+  const applyPreset = (preset) => {
+    setStatFilters((prev) => ({ ...prev, ...preset.values }));
+  };
+
+  const resetAllFilters = () => {
+    setSearch('');
+    setConference('ALL');
+    setDivision('ALL');
+    setPeriod('season');
+    setStatFilters({ ...EMPTY_TEAM_FILTERS });
+  };
+
+  const handleViewChange = (nextView) => {
+    setTeamView(nextView);
+    const nextColumns = teamColumnsForMode(nextView);
+    if (!nextColumns.some((column) => column.id === sort.key)) {
+      const defaultKey = nextView === 'defense' ? 'drtg' : nextView === 'fourFactors' ? 'netRtg' : nextView === 'offense' ? 'ortg' : nextView === 'shooting' ? 'efgPct' : 'winPct';
+      const defaultCol = nextColumns.find((col) => col.id === defaultKey);
+      setSort({ key: defaultCol ? defaultKey : 'winPct', direction: defaultCol?.defaultDirection || (defaultCol?.invert ? 'asc' : 'desc') });
+    }
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildTeamCsv(teams, columns);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `fullcourt-teams-${data?.seasonLabel || seasonYear}-${period.replace(':', '-')}-${teamView}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const handleSort = (key) => {
     const column = columns.find((entry) => entry.id === key);
@@ -164,13 +512,13 @@ function TeamStatsView({ seasonYear }) {
       key,
       direction: previous.key === key
         ? (previous.direction === 'desc' ? 'asc' : 'desc')
-        : (column?.defaultDirection || 'desc'),
+        : (column?.defaultDirection || (column?.invert ? 'asc' : 'desc')),
     }));
   };
 
   return (
     <>
-      <div className="stats-toolbar">
+      <div className="stats-toolbar stats-toolbar--players">
         <label className="stats-search">
           <Search size={15} />
           <input
@@ -180,11 +528,146 @@ function TeamStatsView({ seasonYear }) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
+        <label className="stats-filter">
+          <span>Conf</span>
+          <select value={conference} onChange={(event) => setConference(event.target.value)}>
+            <option value="ALL">All</option>
+            {TEAM_CONFERENCES.map((conf) => <option key={conf} value={conf}>{conf}</option>)}
+          </select>
+        </label>
+        <label className="stats-filter">
+          <span>Div</span>
+          <select value={division} onChange={(event) => setDivision(event.target.value)}>
+            <option value="ALL">All divisions</option>
+            {TEAM_DIVISIONS.map((div) => <option key={div} value={div}>{div}</option>)}
+          </select>
+        </label>
+        <label className="stats-filter">
+          <span>Period</span>
+          <select
+            value={period}
+            onChange={(event) => setPeriod(event.target.value)}
+            disabled={!isEspnSource}
+            title={isEspnSource ? 'Filter team game results by time period' : 'Time period splits are available for the live ESPN season'}
+            aria-label="Select team time period"
+          >
+            {PLAYER_TIME_PERIODS.map((section) => (
+              <optgroup key={section.group} label={section.group}>
+                {section.options.map((opt) => (
+                  <option key={opt.id} value={opt.id}>{opt.label}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className={`stats-filters-toggle ${filtersOpen || activeFilterCount > 0 ? 'is-active' : ''}`}
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal size={13} aria-hidden="true" />
+          <span>Filters</span>
+          {activeFilterCount > 0 ? <em>{activeFilterCount}</em> : null}
+        </button>
+        {hasAnyFilter ? (
+          <button type="button" className="stats-filters-clear" onClick={resetAllFilters}>
+            <RotateCcw size={12} aria-hidden="true" />
+            <span>Reset</span>
+          </button>
+        ) : null}
         <span className="stats-toolbar-note" aria-live="polite">
-          {teams.length} teams · {sortColumn.label} {sort.direction === 'asc' ? '↑' : '↓'}
+          {periodLoading
+            ? `Loading ${activePeriodLabel}…`
+            : `${teams.length} teams · ${isSubPeriod ? `${activePeriodLabel} · ` : ''}${sortColumn.label} ${sort.direction === 'asc' ? '↑' : '↓'}`}
         </span>
         {meta?.stale ? <span className="stats-stale" title={meta.warning || 'Cached league snapshot'}>cached</span> : null}
       </div>
+
+      {filtersOpen ? (
+        <section className="stats-filter-drawer" aria-label="Team stat filters">
+          <div className="stats-filter-presets">
+            <span className="stats-filter-section-label">Quick presets</span>
+            <div className="stats-filter-preset-list">
+              {presets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="stats-preset-chip"
+                  onClick={() => applyPreset(preset)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="stats-filter-groups">
+            {TEAM_FILTER_GROUPS.map((group) => {
+              const defs = TEAM_FILTER_DEFS.filter((def) => def.group === group);
+              return (
+                <div className="stats-filter-group" key={group}>
+                  <h4>
+                    {group}
+                    {isSubPeriod && defs.some((d) => d.fullSeasonOnly) ? <small> · box/rating filters need Full season</small> : null}
+                  </h4>
+                  <div className="stats-filter-grid">
+                    {defs.map((def) => {
+                      const disabled = Boolean(isSubPeriod && def.fullSeasonOnly);
+                      return (
+                        <label
+                          key={def.id}
+                          className={`stats-num-filter ${disabled ? 'is-disabled' : ''}`}
+                        >
+                          <span>{def.label}</span>
+                          <div className="stats-num-input-wrap">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              step={def.step}
+                              min={def.min}
+                              max={def.max}
+                              placeholder={def.placeholder}
+                              value={statFilters[def.id]}
+                              disabled={disabled}
+                              onChange={(event) => updateFilter(def.id, event.target.value)}
+                            />
+                            {def.suffix ? <em>{def.suffix}</em> : null}
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {activeChips.length > 0 ? (
+        <div className="stats-active-chips" aria-label="Active team filters">
+          {activeChips.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              className="stats-active-chip"
+              onClick={() => updateFilter(chip.id, '')}
+              aria-label={`Remove filter ${chip.text}`}
+            >
+              <span>{chip.text}</span>
+              <X size={11} aria-hidden="true" />
+            </button>
+          ))}
+          <button
+            type="button"
+            className="stats-active-chip-clear"
+            onClick={() => setStatFilters({ ...EMPTY_TEAM_FILTERS })}
+          >
+            Clear stat filters
+          </button>
+        </div>
+      ) : null}
 
       {meta?.stale && meta?.warning ? (
         <p className="stats-fallback-note" role="status">{meta.warning}</p>
@@ -204,6 +687,47 @@ function TeamStatsView({ seasonYear }) {
       {data ? (
         <>
           <EraContext era={data.era} seasonLabel={data.seasonLabel} />
+          <div className="stats-view-bar">
+            <SegmentedControl
+              options={TEAM_STAT_MODES}
+              value={teamView}
+              onChange={handleViewChange}
+              ariaLabel="Team stat view"
+            />
+            <div className="stats-view-bar-right">
+              {isSubPeriod ? (
+                <span className="stats-scale-badge">
+                  Game results only · switch to Full season for Four Factors & shooting
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="stats-export-btn"
+                onClick={handleExportCsv}
+                disabled={!teams.length}
+                title="Download the filtered team table as CSV"
+              >
+                <Download size={12} aria-hidden="true" />
+                <span>CSV</span>
+              </button>
+            </div>
+          </div>
+
+          {cohortSummary ? (
+            <div className="stats-cohort-strip" aria-label="Filtered team averages">
+              <span className="stats-cohort-label">Pool avg ({cohortSummary.count})</span>
+              <span><em>Win%</em> {formatPercent(cohortSummary.winPct)}</span>
+              <span><em>PPG</em> {cellNumber(cohortSummary.ppg)}</span>
+              <span><em>OPP</em> {cellNumber(cohortSummary.oppPpg)}</span>
+              <span><em>DIFF</em> {signedDecimal(cohortSummary.diff)}</span>
+              <span><em>ORtg</em> {cellNumber(cohortSummary.ortg)}</span>
+              <span><em>DRtg</em> {cellNumber(cohortSummary.drtg)}</span>
+              <span><em>NET</em> {signedDecimal(cohortSummary.netRtg)}</span>
+              <span><em>eFG%</em> {formatPercent(cohortSummary.efgPct)}</span>
+              <span><em>TS%</em> {formatPercent(cohortSummary.tsPct)}</span>
+            </div>
+          ) : null}
+
           <div className="stats-table-wrap">
             <table className="stats-table stats-table--teams">
               <thead>
@@ -219,37 +743,41 @@ function TeamStatsView({ seasonYear }) {
                 </tr>
               </thead>
               <tbody>
-                {teams.map((team) => (
+                {teams.map((team, index) => (
                   <tr key={team.abbreviation}>
                     <td className="stats-team-cell">
+                      <span className="stats-row-rank">{index + 1}</span>
                       <TeamLogo team={team} size={25} />
                       <span>
                         <strong>{team.displayName}</strong>
-                        <small>{team.abbreviation}</small>
+                        <small>{team.abbreviation}{team.divisionName ? ` · ${team.divisionName}` : ''}</small>
                       </span>
                     </td>
-                    {columns.slice(1).map((column) => (
-                      <td
-                        key={column.id}
-                        className={
-                          column.id === 'netRtg'
-                            ? `stats-number ${team.netRtg >= 0 ? 'is-positive' : 'is-negative'}`
-                            : 'stats-number'
-                        }
-                      >
-                        {column.format(team)}
-                      </td>
-                    ))}
+                    {columns.slice(1).map((column) => {
+                      const val = column.accessor ? column.accessor(team) : null;
+                      const tone = column.highlight && typeof val === 'number' && Number.isFinite(val)
+                        ? (val >= 0 ? ' is-positive' : ' is-negative')
+                        : '';
+                      return (
+                        <td
+                          key={column.id}
+                          className={`stats-number${tone}`}
+                          title={column.title ? column.title(team) : undefined}
+                        >
+                          {column.format(team)}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {!teams.length ? <p className="stats-empty">No teams match that search.</p> : null}
+          {!teams.length && !periodLoading ? <p className="stats-empty">No teams match these filters.</p> : null}
           <SourceNote>
             {data.source === 'ESPN'
-              ? `Live ${data.seasonLabel} team stats and derived ratings via ESPN.`
-              : 'Team stats and league context via Basketball Reference.'}
+              ? `Live ${data.seasonLabel} team stats, Four Factors, splits, Pythagorean expectation and time periods via ESPN.`
+              : 'Team stats and league context via Basketball Reference with derived Pythagorean expectation and shooting ratios.'}
             {' '}{refreshing ? 'Refreshing…' : data.source === 'ESPN' ? 'Cached for five minutes.' : 'Cached for one hour.'}
           </SourceNote>
         </>

@@ -202,6 +202,8 @@ export async function installMobileBridge() {
     playerGames: (playerId, seasonYear) =>
       call(() => services.getPlayerGames(playerId, seasonYear)),
     teamStats: (seasonYear) => call(() => services.getTeamStats(seasonYear)),
+    teamPeriodStats: (seasonYear, period) =>
+      call(() => services.getTeamPeriodStats(seasonYear, period)),
     playerStats: (seasonYear) => call(() => services.getPlayerStats(seasonYear)),
     playedWinRates: (seasonYear, playerIds) =>
       call(() => services.getPlayedWinRates(seasonYear, playerIds)),

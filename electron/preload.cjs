@@ -24,6 +24,8 @@ const bridge = {
   playerGames: (playerId, seasonYear) =>
     ipcRenderer.invoke('nba:player-games', { playerId, seasonYear }),
   teamStats: (seasonYear) => ipcRenderer.invoke('nba:team-stats', { seasonYear }),
+  teamPeriodStats: (seasonYear, period) =>
+    ipcRenderer.invoke('nba:team-period-stats', { seasonYear, period }),
   playerStats: (seasonYear) => ipcRenderer.invoke('nba:player-stats', { seasonYear }),
   playedWinRates: (seasonYear, playerIds) =>
     ipcRenderer.invoke('nba:played-win-rates', { seasonYear, playerIds }),

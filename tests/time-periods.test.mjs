@@ -8,6 +8,8 @@ const {
   parseEspnGamelogRows,
   selectGamesForPeriod,
   aggregateGamelogPeriod,
+  parseEspnTeamScheduleRows,
+  aggregateTeamSchedulePeriod,
 } = require('../electron/time-periods.cjs');
 
 const RAW_GAMELOG = {
@@ -100,4 +102,66 @@ test('selectGamesForPeriod and aggregateGamelogPeriod handle last N, days, month
   assert.equal(dec.playedLosses, 1);
   assert.equal(dec.playedWinPct, 50);
   assert.equal(aggregateGamelogPeriod(rows, 'month:10', nowMs), null);
+});
+
+test('parseEspnTeamScheduleRows and aggregateTeamSchedulePeriod compute record, scoring, Pyth%, luck, and streak', () => {
+  const raw = {
+    events: [
+      {
+        id: 't1',
+        date: '2026-12-28T01:00:00Z',
+        competitions: [{
+          status: { type: { completed: true } },
+          competitors: [
+            { team: { id: '24' }, homeAway: 'home', winner: true, score: { value: 120 } },
+            { team: { id: '1' }, homeAway: 'away', winner: false, score: { value: 100 } },
+          ],
+        }],
+      },
+      {
+        id: 't2',
+        date: '2026-12-20T01:00:00Z',
+        competitions: [{
+          status: { type: { completed: true } },
+          competitors: [
+            { team: { id: '24' }, homeAway: 'away', winner: true, score: { value: 110 } },
+            { team: { id: '2' }, homeAway: 'home', winner: false, score: { value: 105 } },
+          ],
+        }],
+      },
+      {
+        id: 't3',
+        date: '2026-11-18T01:00:00Z',
+        competitions: [{
+          status: { type: { completed: true } },
+          competitors: [
+            { team: { id: '24' }, homeAway: 'home', winner: false, score: { value: 98 } },
+            { team: { id: '3' }, homeAway: 'away', winner: true, score: { value: 108 } },
+          ],
+        }],
+      },
+      {
+        id: 'future',
+        date: '2027-01-05T01:00:00Z',
+        competitions: [{ status: { type: { completed: false } }, competitors: [] }],
+      },
+    ],
+  };
+
+  const rows = parseEspnTeamScheduleRows(raw, '24');
+  assert.deepEqual(rows.map((r) => r.id), ['t1', 't2', 't3']);
+
+  const dec = aggregateTeamSchedulePeriod(rows, 'month:12', Date.parse('2026-12-29T00:00:00Z'));
+  assert.equal(dec.wins, 2);
+  assert.equal(dec.losses, 0);
+  assert.equal(dec.record, '2-0');
+  assert.equal(dec.ppg, 115);
+  assert.equal(dec.oppPpg, 102.5);
+  assert.equal(dec.diff, 12.5);
+  assert.equal(dec.streak, 'W2');
+  assert.ok(dec.pythWinPct > 80);
+
+  const home = aggregateTeamSchedulePeriod(rows, 'home', Date.parse('2026-12-29T00:00:00Z'));
+  assert.equal(home.record, '1-1');
+  assert.equal(home.streak, 'W1');
 });

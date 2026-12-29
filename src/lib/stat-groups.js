@@ -27,6 +27,10 @@ function matchesPlayers(group, required, queryIndex = 0, used = 0) {
 export function rankGroups(teams, {
   size, category, minimumGames, mode, bestPerTeam, selectedTeams, playerNames,
   allTime = false, limit = Infinity, winRates,
+  resolvePlayer = null,
+  playerFilter = null,
+  combinedFilter = null,
+  isAverage = false,
 }) {
   const queries = playerNames.map(normalizeName).filter(Boolean);
   const requiredMask = (1 << queries.length) - 1;
@@ -41,17 +45,31 @@ export function rankGroups(teams, {
     const team = { code, name, logoCode };
     const winRate = winRates?.(season, code, name);
     if (winRates && winRate == null) continue;
-    const players = rows
-      .filter((row) => row[2] >= minimumGames && (winRates || Number.isFinite(row[category.column])))
-      .map((row) => {
+    const players = [];
+    for (const row of rows) {
+      let mapped = null;
+      if (resolvePlayer) {
+        mapped = resolvePlayer(row, { team, entry, season, category, mode, winRate });
+        if (!mapped) continue;
+        if (mapped.games < minimumGames) continue;
+      } else {
+        if (row[2] < minimumGames || (!winRates && !Number.isFinite(row[category.column]))) continue;
         const [id, playerName, games] = row;
         const total = row[category.column];
-        const nameKey = queries.length ? normalizeName(playerName) : '';
-        const matches = queries.reduce((mask, query, index) =>
-          nameKey.includes(query) ? mask | (1 << index) : mask, 0);
-        return { id, name: playerName, games, matches, value: winRates ? winRate : mode === 'totals' ? total : total / games };
-      })
-      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+        mapped = {
+          id,
+          name: playerName,
+          games,
+          value: winRates ? winRate : mode === 'totals' ? total : total / games,
+        };
+      }
+      if (playerFilter && !playerFilter(mapped)) continue;
+      const nameKey = queries.length ? normalizeName(mapped.name) : '';
+      const matches = queries.reduce((mask, query, index) =>
+        nameKey.includes(query) ? mask | (1 << index) : mask, 0);
+      players.push({ ...mapped, matches });
+    }
+    players.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
     if (players.length < size || players.reduce((mask, player) => mask | player.matches, 0) !== requiredMask) continue;
 
     const group = [];
@@ -62,11 +80,14 @@ export function rankGroups(teams, {
       const cutoff = (bestPerTeam ? teamBest : ranked[limit - 1])?.combined ?? -Infinity;
       let highest = combined;
       for (let index = start; index < start + needed; index += 1) highest += players[index].value;
-      if (highest < cutoff || (winRates && highest <= cutoff * size)) return;
+      const upperBound = isAverage ? highest / size : highest;
+      if (upperBound < cutoff || (winRates && highest <= cutoff * size)) return;
 
       if (!needed) {
         if (!matchesPlayers(group, queries.length)) return;
-        const result = { team, season, players: [...group], combined: winRates ? winRate : combined };
+        const score = winRates ? winRate : isAverage ? combined / size : combined;
+        if (combinedFilter && !combinedFilter(score)) return;
+        const result = { team, season, players: [...group], combined: score };
         if (bestPerTeam) {
           if (!teamBest || compareGroups(result, teamBest) < 0) teamBest = result;
         } else {

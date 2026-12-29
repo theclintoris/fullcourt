@@ -56,6 +56,24 @@
   font-size: 13px;
 }
 
+.duo-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.duo-control-row .duo-team-filter {
+  margin-right: auto;
+}
+
+.duo-control-row .stats-filters-toggle,
+.duo-control-row .stats-filters-clear,
+.duo-control-row .stats-export-btn {
+  min-height: 39px;
+  height: 39px;
+}
+
 .duo-team-options,
 .duo-status {
   margin: 6px 0 0;

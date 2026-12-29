@@ -95,12 +95,12 @@ function useResource(loader, deps, { pollMs = 0, shouldPoll } = {}) {
   return { ...state, refresh };
 }
 
-export function useTeamStats(seasonYear) {
-  return useResource(() => fetchTeamStats(seasonYear), [seasonYear]);
+export function useTeamStats(seasonYear, enabled = true) {
+  return useResource(() => (enabled ? fetchTeamStats(seasonYear) : { data: null, meta: null }), [seasonYear, enabled]);
 }
 
-export function usePlayerStats(seasonYear) {
-  return useResource(() => fetchPlayerStats(seasonYear), [seasonYear]);
+export function usePlayerStats(seasonYear, enabled = true) {
+  return useResource(() => (enabled ? fetchPlayerStats(seasonYear) : { data: null, meta: null }), [seasonYear, enabled]);
 }
 
 export function useDuoStats(seasonYear) {

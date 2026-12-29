@@ -219,9 +219,110 @@ function aggregateGamelogPeriod(rows = [], period = 'season', nowMs = Date.now()
   };
 }
 
+/**
+ * Extracts normalized completed regular-season games (newest first) from an ESPN team schedule payload.
+ */
+function parseEspnTeamScheduleRows(raw, teamId) {
+  if (!raw || !Array.isArray(raw.events)) return [];
+  const targetId = String(teamId || '');
+  const seen = new Set();
+  const rows = [];
+
+  for (const ev of raw.events) {
+    const comp = ev?.competitions?.[0];
+    if (!comp?.status?.type?.completed) continue;
+    const eventId = String(ev?.id || '');
+    if (!eventId || seen.has(eventId)) continue;
+    seen.add(eventId);
+
+    const competitors = Array.isArray(comp.competitors) ? comp.competitors : [];
+    const own = competitors.find((c) => String(c?.team?.id || '') === targetId);
+    const opp = competitors.find((c) => String(c?.team?.id || '') !== targetId);
+    if (!own || !opp) continue;
+
+    const pts = parseNum(own.score?.value ?? own.score?.displayValue);
+    const oppPts = parseNum(opp.score?.value ?? opp.score?.displayValue);
+    const gameDate = ev.date || '';
+    const ts = gameDate ? Date.parse(gameDate) : 0;
+    const result = own.winner === true || pts > oppPts ? 'W' : own.winner === false || oppPts > pts ? 'L' : '';
+
+    rows.push({
+      id: eventId,
+      date: gameDate,
+      ts: Number.isFinite(ts) ? ts : 0,
+      month: nbaMonthFromIso(gameDate),
+      isHome: String(own.homeAway || '').toLowerCase() === 'home',
+      result,
+      pts,
+      oppPts,
+    });
+  }
+
+  rows.sort((a, b) => b.ts - a.ts);
+  return rows;
+}
+
+function computeStreakLabel(rows = []) {
+  if (!rows.length || !rows[0].result) return '';
+  const type = rows[0].result;
+  let count = 0;
+  for (const row of rows) {
+    if (row.result === type) count += 1;
+    else break;
+  }
+  return count > 0 ? `${type}${count}` : '';
+}
+
+function aggregateTeamSchedulePeriod(rows = [], period = 'season', nowMs = Date.now()) {
+  const picked = selectGamesForPeriod(rows, period, nowMs);
+  if (!picked.length) return null;
+
+  let wins = 0;
+  let losses = 0;
+  let pts = 0;
+  let oppPts = 0;
+
+  for (const row of picked) {
+    if (row.result === 'W') wins += 1;
+    else if (row.result === 'L') losses += 1;
+    pts += row.pts || 0;
+    oppPts += row.oppPts || 0;
+  }
+
+  const gp = picked.length;
+  const decided = wins + losses;
+  const winPct = decided > 0 ? round(wins / decided, 3) : 0;
+  const ppg = round(pts / gp, 1);
+  const oppPpg = round(oppPts / gp, 1);
+  const diff = ppg !== null && oppPpg !== null ? round(ppg - oppPpg, 1) : null;
+  const pythDenom = pts > 0 && oppPts > 0 ? (pts ** 13.91) + (oppPts ** 13.91) : 0;
+  const pythWinPct = pythDenom > 0
+    ? round(((pts ** 13.91) / pythDenom) * 100, 1)
+    : (pts > 0 && oppPts === 0 ? 100 : null);
+  const luck = pythWinPct !== null && decided > 0 ? round((wins / decided) * 100 - pythWinPct, 1) : null;
+
+  return {
+    gamesPlayed: gp,
+    wins,
+    losses,
+    record: `${wins}-${losses}`,
+    winPct,
+    ppg,
+    oppPpg,
+    diff,
+    pythWinPct,
+    luck,
+    expWins: pythWinPct !== null ? round((pythWinPct / 100) * decided, 1) : null,
+    expLosses: pythWinPct !== null ? round(((100 - pythWinPct) / 100) * decided, 1) : null,
+    streak: computeStreakLabel(picked),
+  };
+}
+
 module.exports = {
   TIME_PERIOD_OPTIONS,
   parseEspnGamelogRows,
   selectGamesForPeriod,
   aggregateGamelogPeriod,
+  parseEspnTeamScheduleRows,
+  aggregateTeamSchedulePeriod,
 };

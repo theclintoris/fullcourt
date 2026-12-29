@@ -18,6 +18,7 @@ const {
 } = require('./nba-service.cjs');
 const {
   getTeamStats,
+  getTeamPeriodStats,
   getPlayerStats,
   getPlayedWinRates,
   getPlayerPeriodStats,
@@ -210,6 +211,11 @@ ipcMain.handle('nba:player-games', async (event, payload = {}) => {
 ipcMain.handle('nba:team-stats', async (event, payload = {}) => {
   assertTrustedSender(event);
   return respond(() => getTeamStats(payload.seasonYear));
+});
+
+ipcMain.handle('nba:team-period-stats', async (event, payload = {}) => {
+  assertTrustedSender(event);
+  return respond(() => getTeamPeriodStats(payload.seasonYear, payload.period));
 });
 
 ipcMain.handle('nba:player-stats', async (event, payload = {}) => {
