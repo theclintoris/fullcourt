@@ -112,6 +112,234 @@
   white-space: nowrap;
 }
 
+.stats-filters-toggle,
+.stats-filters-clear {
+  display: inline-flex;
+  height: 35px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.022);
+  color: var(--text-soft);
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.stats-filters-toggle:hover,
+.stats-filters-clear:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.stats-filters-toggle.is-active {
+  border-color: var(--line-orange);
+  background: var(--orange-wash);
+  color: var(--orange-light);
+}
+
+.stats-filters-toggle em {
+  display: inline-grid;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 8.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.stats-filter-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 11px;
+  padding: 13px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.stats-filter-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.stats-filter-section-label {
+  color: var(--orange);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.stats-filter-preset-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stats-preset-chip {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-raised);
+  color: var(--text-soft);
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.stats-preset-chip:hover {
+  border-color: var(--line-orange);
+  background: var(--orange-wash);
+  color: var(--orange-light);
+}
+
+.stats-filter-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.stats-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.stats-filter-group h4 {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.stats-filter-group h4 small {
+  color: var(--text-faint);
+  font-size: 7.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.stats-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stats-num-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--text-dim);
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.stats-num-filter.is-disabled {
+  opacity: 0.42;
+}
+
+.stats-num-input-wrap {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-soft);
+}
+
+.stats-num-input-wrap:focus-within {
+  border-color: var(--line-orange);
+}
+
+.stats-num-input-wrap input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-num-input-wrap input:disabled {
+  cursor: not-allowed;
+}
+
+.stats-num-input-wrap em {
+  margin-left: 3px;
+  color: var(--text-faint);
+  font-size: 9px;
+  font-style: normal;
+}
+
+.stats-active-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.stats-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--line-orange);
+  border-radius: 999px;
+  background: var(--orange-wash);
+  color: var(--orange-light);
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stats-active-chip:hover {
+  background: rgba(242, 115, 44, 0.22);
+}
+
+.stats-active-chip-clear {
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stats-active-chip-clear:hover {
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .stats-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats-num-input-wrap input {
+    font-size: 16px;
+  }
+}
+
 .stats-fallback-note {
   margin: -4px 0 14px;
   padding: 9px 12px;

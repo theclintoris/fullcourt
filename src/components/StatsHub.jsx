@@ -5,10 +5,22 @@ import {
   ArrowUpDown,
   BarChart3,
   ChevronDown,
+  RotateCcw,
   Search,
+  SlidersHorizontal,
   Target,
   X,
 } from 'lucide-react';
+import {
+  EMPTY_PLAYER_FILTERS,
+  FILTER_GROUPS,
+  MIN_GP_OPTIONS,
+  PLAYER_FILTER_DEFS,
+  buildFilterPresets,
+  countActiveStatFilters,
+  filterPlayers,
+  getActiveFilterChips,
+} from '../lib/player-filters.js';
 import { usePlayerStats, useTeamStats } from '../hooks/useLeagueData.js';
 import { useStandings } from '../hooks/useLeagueData.js';
 import { teamWinRates } from '../lib/team-win-rates.js';
@@ -385,6 +397,8 @@ function PlayerStatsView({ seasonYear }) {
   const [search, setSearch] = useState('');
   const [teamFilter, setTeamFilter] = useState('ALL');
   const [positionFilter, setPositionFilter] = useState('ALL');
+  const [statFilters, setStatFilters] = useState(() => ({ ...EMPTY_PLAYER_FILTERS }));
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState({ key: 'pts', direction: 'desc' });
   const [visible, setVisible] = useState(60);
   const [selected, setSelected] = useState(null);
@@ -407,20 +421,50 @@ function PlayerStatsView({ seasonYear }) {
     () => [...new Set(players.map((player) => player.position).filter(Boolean))].sort(),
     [players],
   );
+  const presets = useMemo(() => buildFilterPresets(players), [players]);
+  const activeFilterCount = useMemo(() => countActiveStatFilters(statFilters), [statFilters]);
+  const activeChips = useMemo(() => getActiveFilterChips(statFilters), [statFilters]);
+  const hasAnyFilter = Boolean(search.trim()) || teamFilter !== 'ALL' || positionFilter !== 'ALL' || activeFilterCount > 0;
+  const isEspnSource = data?.source === 'ESPN';
+
+  useEffect(() => {
+    if (!isEspnSource) return;
+    setStatFilters((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const def of PLAYER_FILTER_DEFS) {
+        if (def.bbrOnly && next[def.id]) {
+          next[def.id] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [isEspnSource]);
+
+  const updateFilter = (id, value) => {
+    setStatFilters((prev) => ({ ...prev, [id]: value }));
+  };
+
+  const applyPreset = (preset) => {
+    setStatFilters((prev) => ({ ...prev, ...preset.values }));
+  };
+
+  const resetAllFilters = () => {
+    setSearch('');
+    setTeamFilter('ALL');
+    setPositionFilter('ALL');
+    setStatFilters({ ...EMPTY_PLAYER_FILTERS });
+  };
 
   const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
     const column = PLAYER_COLUMNS.find((entry) => entry.id === sort.key);
-    return players
-      .filter((player) => {
-        if (query) {
-          const haystack = `${player.name} ${player.teamLabel} ${player.position}`.toLowerCase();
-          if (!haystack.includes(query)) return false;
-        }
-        if (teamFilter !== 'ALL' && player.team !== teamFilter) return false;
-        if (positionFilter !== 'ALL' && player.position !== positionFilter) return false;
-        return true;
-      })
+    return filterPlayers(players, {
+      search,
+      teamFilter,
+      positionFilter,
+      filters: statFilters,
+    })
       .sort((a, b) => {
         if (!column?.accessor) return 0;
         const aValue = column.accessor(a);
@@ -432,9 +476,9 @@ function PlayerStatsView({ seasonYear }) {
         if (typeof aValue === 'string') return aValue.localeCompare(bValue) * direction;
         return (aValue - bValue) * direction;
       });
-  }, [players, search, teamFilter, positionFilter, sort]);
+  }, [players, search, teamFilter, positionFilter, statFilters, sort]);
 
-  useEffect(() => setVisible(60), [search, teamFilter, positionFilter, seasonYear]);
+  useEffect(() => setVisible(60), [search, teamFilter, positionFilter, statFilters, seasonYear]);
 
   const sortColumn = PLAYER_COLUMNS.find((column) => column.id === sort.key) || PLAYER_COLUMNS[0];
 
@@ -453,6 +497,10 @@ function PlayerStatsView({ seasonYear }) {
     else setSelected(player);
     setExpanded(true);
   };
+
+  const minGpDropdownValue = MIN_GP_OPTIONS.includes(Number(statFilters.minGp || 0))
+    ? String(Number(statFilters.minGp || 0))
+    : 'custom';
 
   return (
     <>
@@ -480,11 +528,132 @@ function PlayerStatsView({ seasonYear }) {
             {positions.map((position) => <option key={position} value={position}>{position}</option>)}
           </select>
         </label>
+        <label className="stats-filter">
+          <span>Min GP</span>
+          <select
+            value={minGpDropdownValue}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === 'custom') return;
+              updateFilter('minGp', value === '0' ? '' : value);
+            }}
+          >
+            {MIN_GP_OPTIONS.map((gp) => (
+              <option key={gp} value={String(gp)}>
+                {gp === 0 ? 'Any' : `${gp}+ GP`}
+              </option>
+            ))}
+            {minGpDropdownValue === 'custom' ? (
+              <option value="custom">{statFilters.minGp}+ GP</option>
+            ) : null}
+          </select>
+        </label>
+        <button
+          type="button"
+          className={`stats-filters-toggle ${filtersOpen || activeFilterCount > 0 ? 'is-active' : ''}`}
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal size={13} aria-hidden="true" />
+          <span>Filters</span>
+          {activeFilterCount > 0 ? <em>{activeFilterCount}</em> : null}
+        </button>
+        {hasAnyFilter ? (
+          <button type="button" className="stats-filters-clear" onClick={resetAllFilters}>
+            <RotateCcw size={12} aria-hidden="true" />
+            <span>Reset</span>
+          </button>
+        ) : null}
         <span className="stats-toolbar-note" aria-live="polite">
           {filtered.length} players · {sortColumn.label} {sort.direction === 'asc' ? '↑' : '↓'}
         </span>
         {meta?.stale ? <span className="stats-stale" title={meta.warning || 'Cached league snapshot'}>cached</span> : null}
       </div>
+
+      {filtersOpen ? (
+        <section className="stats-filter-drawer" aria-label="Player stat filters">
+          <div className="stats-filter-presets">
+            <span className="stats-filter-section-label">Quick presets</span>
+            <div className="stats-filter-preset-list">
+              {presets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="stats-preset-chip"
+                  onClick={() => applyPreset(preset)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="stats-filter-groups">
+            {FILTER_GROUPS.map((group) => {
+              const defs = PLAYER_FILTER_DEFS.filter((def) => def.group === group);
+              return (
+                <div className="stats-filter-group" key={group}>
+                  <h4>
+                    {group}
+                    {group === 'Advanced' && isEspnSource ? <small> · PER/BPM/WS unavailable on ESPN</small> : null}
+                  </h4>
+                  <div className="stats-filter-grid">
+                    {defs.map((def) => {
+                      const disabled = Boolean(isEspnSource && def.bbrOnly);
+                      return (
+                        <label
+                          key={def.id}
+                          className={`stats-num-filter ${disabled ? 'is-disabled' : ''}`}
+                        >
+                          <span>{def.label}</span>
+                          <div className="stats-num-input-wrap">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              step={def.step}
+                              min={def.min}
+                              max={def.max}
+                              placeholder={def.placeholder}
+                              value={statFilters[def.id]}
+                              disabled={disabled}
+                              onChange={(event) => updateFilter(def.id, event.target.value)}
+                            />
+                            {def.suffix ? <em>{def.suffix}</em> : null}
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {activeChips.length > 0 ? (
+        <div className="stats-active-chips" aria-label="Active stat filters">
+          {activeChips.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              className="stats-active-chip"
+              onClick={() => updateFilter(chip.id, '')}
+              aria-label={`Remove filter ${chip.text}`}
+            >
+              <span>{chip.text}</span>
+              <X size={11} aria-hidden="true" />
+            </button>
+          ))}
+          <button
+            type="button"
+            className="stats-active-chip-clear"
+            onClick={() => setStatFilters({ ...EMPTY_PLAYER_FILTERS })}
+          >
+            Clear stat filters
+          </button>
+        </div>
+      ) : null}
 
       {meta?.stale && meta?.warning ? (
         <p className="stats-fallback-note" role="status">{meta.warning}</p>
