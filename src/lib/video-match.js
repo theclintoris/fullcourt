@@ -45,6 +45,34 @@ export function findMatchingVideoGame(catalogGames = [], nbaGame) {
   return null;
 }
 
+export function findMatchingNbaGame(scoreboardGames = [], videoGame) {
+  if (!Array.isArray(scoreboardGames) || !scoreboardGames.length || !videoGame) return null;
+  const videoTeams = Array.isArray(videoGame.teams) ? videoGame.teams : [];
+  if (videoTeams.length !== 2) return null;
+
+  const targetIds = videoTeams.map((t) => String(t.espnId ?? t.id ?? '')).filter(Boolean);
+  if (targetIds.length === 2) {
+    const byId = scoreboardGames.find((entry) => {
+      const awayId = entry?.away?.id != null ? String(entry.away.id) : '';
+      const homeId = entry?.home?.id != null ? String(entry.home.id) : '';
+      return awayId && homeId && targetIds.includes(awayId) && targetIds.includes(homeId);
+    });
+    if (byId) return byId;
+  }
+
+  const targetAbbrs = videoTeams.map((t) => normalizeMatchAbbr(t.abbreviation)).filter(Boolean);
+  if (targetAbbrs.length === 2) {
+    const byAbbr = scoreboardGames.find((entry) => {
+      const awayAbbr = normalizeMatchAbbr(entry?.away?.abbreviation);
+      const homeAbbr = normalizeMatchAbbr(entry?.home?.abbreviation);
+      return awayAbbr && homeAbbr && targetAbbrs.includes(awayAbbr) && targetAbbrs.includes(homeAbbr);
+    });
+    if (byAbbr) return byAbbr;
+  }
+
+  return null;
+}
+
 export function formatStreamDetails(stream) {
   if (!stream) return 'Live HLS feed';
   const parts = [];

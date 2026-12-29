@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BarChart3,
   Check,
   Copy,
   Expand,
@@ -28,6 +29,7 @@ import {
 import { formatStreamDetails } from '../lib/video-match.js';
 import { useElementFullscreen, useHlsStream } from '../lib/video-player.js';
 import { LeagueHeader, SourceNote } from './LeagueChrome.jsx';
+import VideoStatsOverlay from './VideoStatsOverlay.jsx';
 import { ErrorState, LiveDot, LoadingLabel, Skeleton, TeamLogo } from './ui.jsx';
 
 const POLL_MS = 60_000;
@@ -37,8 +39,13 @@ function StreamPlayer({ game, stream, meta, onRetry, onNextFeed, hasNextFeed, on
   const stageRef = useRef(null);
   const videoRef = useRef(null);
   const [attempt, setAttempt] = useState(0);
+  const [statsOpen, setStatsOpen] = useState(false);
   const { status, errorText } = useHlsStream(videoRef, stream, attempt);
   const { isFullscreen, toggleFullscreen } = useElementFullscreen(stageRef, videoRef);
+
+  useEffect(() => {
+    setStatsOpen(false);
+  }, [game?.id]);
 
   const handleReload = () => {
     setAttempt((value) => value + 1);
@@ -61,6 +68,16 @@ function StreamPlayer({ game, stream, meta, onRetry, onNextFeed, hasNextFeed, on
           playsInline
           poster={game?.background || game?.poster || undefined}
         />
+
+        {game ? (
+          <VideoStatsOverlay
+            videoGame={game}
+            open={statsOpen}
+            onToggle={() => setStatsOpen((val) => !val)}
+            onClose={() => setStatsOpen(false)}
+            enableShortcut
+          />
+        ) : null}
 
         {status === 'loading' ? (
           <div className="watch-overlay watch-overlay--loading" role="status">
@@ -118,6 +135,16 @@ function StreamPlayer({ game, stream, meta, onRetry, onNextFeed, hasNextFeed, on
         </div>
         {stream?.url ? (
           <div className="watch-now-actions">
+            <button
+              type="button"
+              className={`button button--small ${statsOpen ? 'button--primary' : 'button--ghost'}`}
+              onClick={() => setStatsOpen((val) => !val)}
+              aria-pressed={statsOpen}
+              title="Toggle quick stats overlay (S)"
+            >
+              <BarChart3 size={13} />
+              Stats
+            </button>
             <button type="button" className="button button--ghost button--small" onClick={toggleFullscreen}>
               {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
               {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
@@ -158,6 +185,7 @@ function MultiviewTile({
   const [loadingFeeds, setLoadingFeeds] = useState(true);
   const [feedError, setFeedError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [statsOpen, setStatsOpen] = useState(false);
 
   const loadTileStreams = useCallback(async (force = false) => {
     setLoadingFeeds(true);
@@ -246,6 +274,15 @@ function MultiviewTile({
           ) : null}
           <button
             type="button"
+            onClick={(event) => { event.stopPropagation(); setStatsOpen((val) => !val); }}
+            title={statsOpen ? 'Hide quick stats' : 'Show quick stats'}
+            aria-label={statsOpen ? `Hide stats for ${game.name}` : `Show stats for ${game.name}`}
+            className={statsOpen ? 'is-on' : ''}
+          >
+            <BarChart3 size={12} />
+          </button>
+          <button
+            type="button"
             onClick={(event) => { event.stopPropagation(); onSelectAudio(game.id); }}
             title={isAudioActive ? 'Audio active' : 'Switch audio to this game'}
             aria-label={isAudioActive ? `Audio active for ${game.name}` : `Listen to ${game.name}`}
@@ -285,6 +322,14 @@ function MultiviewTile({
           <span className="loading-spinner" aria-hidden="true" />
         </div>
       ) : null}
+
+      <VideoStatsOverlay
+        videoGame={game}
+        open={statsOpen}
+        onToggle={() => setStatsOpen((val) => !val)}
+        onClose={() => setStatsOpen(false)}
+        compact
+      />
 
       {!loadingFeeds && (feedError || status === 'error') ? (
         <div className="watch-quad-error" role="alert">

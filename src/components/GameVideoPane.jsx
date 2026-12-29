@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BarChart3,
   Check,
   Copy,
   ExternalLink,
@@ -13,6 +14,7 @@ import { fetchVideoStreams, openExternalStream } from '../lib/api.js';
 import { formatStreamDetails } from '../lib/video-match.js';
 import { useElementFullscreen, useHlsStream } from '../lib/video-player.js';
 import { teamName } from '../lib/format.js';
+import VideoStatsOverlay from './VideoStatsOverlay.jsx';
 import { ErrorState, LiveDot, LoadingLabel, TeamLogo } from './ui.jsx';
 
 export default function GameVideoPane({
@@ -33,6 +35,7 @@ export default function GameVideoPane({
   const [selectedStreamId, setSelectedStreamId] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
 
   const loadStreams = useCallback(async (force = false) => {
     if (!videoGame) {
@@ -110,6 +113,17 @@ export default function GameVideoPane({
           </div>
         </div>
         <div className="game-video-head-actions">
+          {game ? (
+            <button
+              type="button"
+              className={`button button--small ${statsOpen ? 'button--primary' : 'button--ghost'}`}
+              onClick={() => setStatsOpen((val) => !val)}
+              aria-pressed={statsOpen}
+              title="Toggle quick stats overlay (S)"
+            >
+              <BarChart3 size={13} /> Stats
+            </button>
+          ) : null}
           {activeStream?.url ? (
             <>
               <button
@@ -207,6 +221,16 @@ export default function GameVideoPane({
               playsInline
               poster={videoGame.background || videoGame.poster || undefined}
             />
+            {game ? (
+              <VideoStatsOverlay
+                videoGame={videoGame}
+                initialGame={game}
+                open={statsOpen}
+                onToggle={() => setStatsOpen((val) => !val)}
+                onClose={() => setStatsOpen(false)}
+                enableShortcut
+              />
+            ) : null}
             {(streamsLoading || status === 'loading') ? (
               <div className="watch-overlay watch-overlay--loading" role="status">
                 <span className="loading-spinner" aria-hidden="true" />
