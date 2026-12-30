@@ -186,6 +186,10 @@ test('video player config enables web workers, disables aggressive low-latency m
   assert.match(playerSrc, /enableWorker:\s*true/);
   assert.match(playerSrc, /lowLatencyMode:\s*false/);
   assert.match(playerSrc, /capLevelToPlayerSize:\s*true/);
+  assert.match(playerSrc, /maxBufferHole:\s*0\.6/);
+  assert.match(playerSrc, /maxAudioFramesDrift:\s*4/);
+  assert.match(playerSrc, /stretchShortVideoTrack:\s*true/);
+  assert.match(playerSrc, /bufferStalledError/);
 
   const css = fs.readFileSync(path.join(root, 'src', 'styles', 'watch-live.css'), 'utf8');
   assert.doesNotMatch(css, /backdrop-filter\s*:/);
