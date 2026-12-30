@@ -171,7 +171,6 @@ p {
   padding-left: 18px;
   border-bottom: 1px solid var(--line);
   background: #0b1018;
-  backdrop-filter: blur(20px);
   user-select: none;
   -webkit-app-region: drag;
 }

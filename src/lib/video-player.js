@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 
+const WAITING_SPINNER_DELAY_MS = 450;
+
+export function buildHlsConfig({ compact = false } = {}) {
+  return {
+    enableWorker: true,
+    lowLatencyMode: false,
+    backBufferLength: compact ? 15 : 30,
+    maxBufferLength: compact ? 20 : 35,
+    maxMaxBufferLength: compact ? 40 : 90,
+    liveSyncDurationCount: 3,
+    liveMaxLatencyDurationCount: 8,
+    capLevelToPlayerSize: true,
+    startLevel: -1,
+  };
+}
+
 export function useHlsStream(videoRef, stream, attempt, { compact = false } = {}) {
   const hlsRef = useRef(null);
   const [status, setStatus] = useState('idle');
@@ -17,8 +33,17 @@ export function useHlsStream(videoRef, stream, attempt, { compact = false } = {}
     let destroyed = false;
     let retriedNetwork = false;
     let retriedMedia = false;
+    let waitingTimer = null;
+
+    const clearWaitingTimer = () => {
+      if (waitingTimer) {
+        window.clearTimeout(waitingTimer);
+        waitingTimer = null;
+      }
+    };
 
     const cleanup = () => {
+      clearWaitingTimer();
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
@@ -38,18 +63,27 @@ export function useHlsStream(videoRef, stream, attempt, { compact = false } = {}
     };
 
     const onPlaying = () => {
+      clearWaitingTimer();
       if (!destroyed) {
         setStatus('playing');
         setErrorText('');
       }
     };
     const onWaiting = () => {
-      if (!destroyed) setStatus('loading');
+      if (destroyed || waitingTimer) return;
+      waitingTimer = window.setTimeout(() => {
+        waitingTimer = null;
+        if (!destroyed && video.readyState < 3) {
+          setStatus('loading');
+        }
+      }, WAITING_SPINNER_DELAY_MS);
     };
     const onCanPlay = () => {
+      clearWaitingTimer();
       if (!destroyed) setStatus((prev) => (prev === 'playing' ? prev : 'ready'));
     };
     const onVideoError = () => {
+      clearWaitingTimer();
       if (!destroyed) {
         setStatus('error');
         setErrorText('This stream could not play inside the app. Try another feed or open it externally.');
@@ -62,12 +96,7 @@ export function useHlsStream(videoRef, stream, attempt, { compact = false } = {}
     video.addEventListener('error', onVideoError);
 
     if (stream.isHls && Hls.isSupported()) {
-      const hls = new Hls({
-        enableWorker: false,
-        lowLatencyMode: true,
-        backBufferLength: compact ? 10 : 30,
-        maxBufferLength: compact ? 10 : 20,
-      });
+      const hls = new Hls(buildHlsConfig({ compact }));
       hlsRef.current = hls;
 
       hls.on(Hls.Events.MANIFEST_PARSED, () => {

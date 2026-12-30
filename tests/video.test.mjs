@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createRequire } from 'node:module';
 
 import { findMatchingVideoGame, formatStreamDetails } from '../src/lib/video-match.js';
@@ -173,4 +175,18 @@ test('findMatchingVideoGame matches unordered ESPN team IDs and abbreviations', 
     formatStreamDetails({ quality: '1080p', fps: 60, bitrate: '~6.3 Mbps', language: 'English' }),
     '1080p · 60 fps · ~6.3 Mbps · English',
   );
+});
+
+test('video player config enables web workers, disables aggressive low-latency mode, and removes blur over video', () => {
+  const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(html, /worker-src\s+'self'\s+blob:/);
+
+  const playerSrc = fs.readFileSync(path.join(root, 'src', 'lib', 'video-player.js'), 'utf8');
+  assert.match(playerSrc, /enableWorker:\s*true/);
+  assert.match(playerSrc, /lowLatencyMode:\s*false/);
+  assert.match(playerSrc, /capLevelToPlayerSize:\s*true/);
+
+  const css = fs.readFileSync(path.join(root, 'src', 'styles', 'watch-live.css'), 'utf8');
+  assert.doesNotMatch(css, /backdrop-filter\s*:/);
 });

@@ -145,6 +145,7 @@ export default function VideoStatsOverlay({
   const suppressClickRef = useRef(false);
   const hideTimerRef = useRef(null);
   const hoveringRef = useRef(false);
+  const controlsHiddenRef = useRef(false);
   const [gameData, setGameData] = useState(initialGame?.players?.length ? initialGame : null);
   const [resolvedId, setResolvedId] = useState(initialGame?.id ? String(initialGame.id) : null);
   const [loading, setLoading] = useState(false);
@@ -160,22 +161,30 @@ export default function VideoStatsOverlay({
   const scheduleHide = useCallback(() => {
     clearHideTimer();
     hideTimerRef.current = window.setTimeout(() => {
-      if (!hoveringRef.current) setControlsHidden(true);
+      if (!hoveringRef.current) {
+        controlsHiddenRef.current = true;
+        setControlsHidden(true);
+      }
     }, AUTO_HIDE_MS);
   }, [clearHideTimer]);
 
   const revealControls = useCallback(() => {
     clearHideTimer();
-    setControlsHidden(false);
+    if (controlsHiddenRef.current) {
+      controlsHiddenRef.current = false;
+      setControlsHidden(false);
+    }
   }, [clearHideTimer]);
 
   useEffect(() => {
     if (!open) {
       hoveringRef.current = false;
       clearHideTimer();
+      controlsHiddenRef.current = false;
       setControlsHidden(false);
       return undefined;
     }
+    controlsHiddenRef.current = false;
     setControlsHidden(false);
     scheduleHide();
     return clearHideTimer;
@@ -263,10 +272,13 @@ export default function VideoStatsOverlay({
     }
   }, [resolvedId, videoGame]);
 
+  const externallyManaged = Boolean(initialGame?.id);
+
   useEffect(() => {
     if (!open) return undefined;
     if (!gameData?.players?.length) refreshStats({ silent: false });
-    if (gameData?.status?.state === 'post') return undefined;
+    // In split-screen, GameDetail (useGame) already polls the same game every 12s.
+    if (externallyManaged || gameData?.status?.state === 'post') return undefined;
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -274,7 +286,7 @@ export default function VideoStatsOverlay({
       }
     }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [open, gameData?.players?.length, gameData?.status?.state, refreshStats]);
+  }, [open, externallyManaged, gameData?.players?.length, gameData?.status?.state, refreshStats]);
 
   const overlay = useMemo(
     () => buildQuickGameLeaders(gameData, prefs.statKeys),
@@ -328,8 +340,15 @@ export default function VideoStatsOverlay({
     if (!open || !activePos) return undefined;
     const panel = panelRef.current;
     const stage = panel?.offsetParent;
+    let rafId = null;
     const sync = () => {
-      if (!dragStateRef.current) setCoords(computeCoords(activePos));
+      if (dragStateRef.current || rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        if (dragStateRef.current) return;
+        const next = computeCoords(activePos);
+        setCoords((prev) => (prev && next && prev.left === next.left && prev.top === next.top ? prev : next));
+      });
     };
     let observer = null;
     if (stage && typeof ResizeObserver !== 'undefined') {
@@ -341,6 +360,7 @@ export default function VideoStatsOverlay({
     document.addEventListener('fullscreenchange', sync);
     document.addEventListener('webkitfullscreenchange', sync);
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       observer?.disconnect();
       window.removeEventListener('resize', sync);
       document.removeEventListener('fullscreenchange', sync);
@@ -369,8 +389,18 @@ export default function VideoStatsOverlay({
       moved: false,
       lastLeft: startLeft,
       lastTop: startTop,
+      rafId: null,
     };
     revealControls();
+
+    const applyDragTransform = () => {
+      const state = dragStateRef.current;
+      if (!state) return;
+      state.rafId = null;
+      const tx = state.lastLeft - state.startLeft;
+      const ty = state.lastTop - state.startTop;
+      panel.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+    };
 
     const onMove = (moveEvent) => {
       const state = dragStateRef.current;
@@ -384,11 +414,11 @@ export default function VideoStatsOverlay({
       }
       const maxX = Math.max(DRAG_MARGIN_PX, stage.clientWidth - panel.offsetWidth - DRAG_MARGIN_PX);
       const maxY = Math.max(DRAG_MARGIN_PX, stage.clientHeight - panel.offsetHeight - DRAG_MARGIN_PX);
-      const nextLeft = Math.round(Math.min(maxX, Math.max(DRAG_MARGIN_PX, state.startLeft + dx)));
-      const nextTop = Math.round(Math.min(maxY, Math.max(DRAG_MARGIN_PX, state.startTop + dy)));
-      state.lastLeft = nextLeft;
-      state.lastTop = nextTop;
-      setCoords({ left: nextLeft, top: nextTop });
+      state.lastLeft = Math.round(Math.min(maxX, Math.max(DRAG_MARGIN_PX, state.startLeft + dx)));
+      state.lastTop = Math.round(Math.min(maxY, Math.max(DRAG_MARGIN_PX, state.startTop + dy)));
+      if (state.rafId === null) {
+        state.rafId = window.requestAnimationFrame(applyDragTransform);
+      }
     };
 
     const onEnd = (endEvent) => {
@@ -397,12 +427,15 @@ export default function VideoStatsOverlay({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onEnd);
       window.removeEventListener('pointercancel', onEnd);
+      if (state.rafId !== null) window.cancelAnimationFrame(state.rafId);
+      panel.style.transform = '';
       dragStateRef.current = null;
       setDragging(false);
 
       if (state.moved) {
         suppressClickRef.current = true;
         window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+        setCoords({ left: state.lastLeft, top: state.lastTop });
         const spanX = Math.max(0, stage.clientWidth - panel.offsetWidth - DRAG_MARGIN_PX * 2);
         const spanY = Math.max(0, stage.clientHeight - panel.offsetHeight - DRAG_MARGIN_PX * 2);
         const relPos = {
